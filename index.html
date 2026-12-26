@@ -69,7 +69,7 @@
       --navy-mid: #0f294a;
       --gold: #c59b27;
       --bg: #eef0f4;
-      --header-bg-image: url("./DATinM-VYAArils.jpg");
+      --header-bg-image: url("./DATinM-VYAArils_2.jpg");
     }
     body { background: var(--bg); font-family: system-ui, -apple-system, sans-serif; color: #1e293b; }
     .bg-topbar { background: var(--topbar); }
@@ -81,19 +81,24 @@
 
     .site-header {
       position: relative;
+      overflow: hidden;
       background-color: var(--navy);
       background-image:
         linear-gradient(
           90deg,
-          rgba(11, 25, 44, 0.88) 0%,
-          rgba(15, 41, 74, 0.72) 55%,
-          rgba(11, 25, 44, 0.80) 100%
+          rgba(11, 25, 44, 0.78) 0%,
+          rgba(15, 41, 74, 0.58) 55%,
+          rgba(11, 25, 44, 0.72) 100%
         ),
         var(--header-bg-image);
       background-size: cover;
-      background-position: center 65%;
+      background-position: center 68%;
       background-repeat: no-repeat;
       border-bottom: 3px solid var(--gold);
+    }
+    .site-header > * {
+      position: relative;
+      z-index: 1;
     }
     .header-emblem {
       width: 50px;
@@ -567,9 +572,24 @@
 
   <script>
     const STORAGE_KEY = 'sipk_kent_state_v6';
+    const DEFAULT_HEADER_BG = './DATinM-VYAArils_2.jpg';
     let financeChartInstance = null;
     let viewMode = 'main'; // 'main' | 'grid' | 'detail' | 'accounts'
     let activeDetailSection = 'all'; // 'all' | 'sec-members' | 'sec-finance' | 'sec-org' | 'sec-calendar' | 'sec-opr' | 'sec-docs'
+
+    function sipkApplyHeaderBg(url = DEFAULT_HEADER_BG, notifyOnError = false) {
+      const safeUrl = (url || DEFAULT_HEADER_BG).trim();
+      const probe = new Image();
+      probe.onload = () => {
+        document.documentElement.style.setProperty('--header-bg-image', `url("${safeUrl}")`);
+      };
+      probe.onerror = () => {
+        if (notifyOnError) {
+          showToast(`Gagal memuatkan gambar header: ${safeUrl}`);
+        }
+      };
+      probe.src = safeUrl;
+    }
 
     const DEFAULT_USERS = [
       { id: 'u1', username: 'admin_kent', passwordHash: 'Kent@2026', name: 'HARRY JADE VICTOR', role: 'admin' },
@@ -1588,6 +1608,7 @@
       lucide.createIcons();
     }
 
+    sipkApplyHeaderBg(DEFAULT_HEADER_BG, false);
     renderApp();
   </script>
 </body>
