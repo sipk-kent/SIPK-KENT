@@ -475,17 +475,44 @@
       </div>
 
       <!-- PENTADBIRAN SISTEM / AKAUN & KESELAMATAN -->
-      <section id="accountsContent" class="hidden bg-white border border-slate-300 p-5 space-y-5">
-        <h3 class="font-bold text-portal uppercase">Tukar ID & Kata Laluan Sendiri</h3>
-        <form id="changeCredForm" class="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <input id="newUserId" type="text" placeholder="ID Pengguna Baharu" class="border rounded px-3 py-2 text-sm" required />
-          <input id="newPassword" type="password" placeholder="Kata Laluan Baharu" class="border rounded px-3 py-2 text-sm" required />
-          <button class="bg-navy text-white rounded px-4 py-2 text-sm font-semibold">Simpan Perubahan</button>
-        </form>
+      <section id="accountsContent" class="hidden bg-white border border-slate-300 p-5 space-y-6">
+        <div>
+          <h3 class="font-bold text-portal uppercase">Tukar ID & Kata Laluan Sendiri</h3>
+          <form id="changeCredForm" class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
+            <input id="newUserId" type="text" placeholder="ID Pengguna Baharu" class="border rounded px-3 py-2 text-sm" required />
+            <input id="newPassword" type="password" placeholder="Kata Laluan Baharu" class="border rounded px-3 py-2 text-sm" required />
+            <button class="bg-navy text-white rounded px-4 py-2 text-sm font-semibold">Simpan Perubahan</button>
+          </form>
+        </div>
 
-        <div id="adminAuditSection" class="pt-4 border-t space-y-2">
-          <h4 class="font-semibold text-slate-800 text-sm">Log Audit Keselamatan (Admin & Kaunselor)</h4>
-          <ul id="auditList" class="text-xs text-slate-600 space-y-1 max-h-56 overflow-y-auto"></ul>
+        <!-- RESET ID, KATA LALUAN & TUKAR KATA LALUAN BAHARU (4 PERANAN) -->
+        <div id="roleResetPasswordSection" class="pt-5 border-t space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="font-bold text-portal uppercase text-sm">Reset ID, Kata Laluan & Tukar Kata Laluan Baharu</h4>
+              <p class="text-xs text-slate-500">Kaunselor SIPK • Kaunselor SIPK • AMT / Ahli PRSD • AKRAB Kent</p>
+            </div>
+            <button type="button" onclick="resetTargetRolesToDefault()" class="text-xs bg-amber-100 text-amber-900 border border-amber-300 px-3 py-1.5 rounded font-semibold hover:bg-amber-200">
+              Reset Semua ke Lalai
+            </button>
+          </div>
+          <div id="targetRoleResetList" class="divide-y border rounded-lg bg-slate-50/70"></div>
+        </div>
+
+        <!-- LOG AUDIT KESELAMATAN & RESET -->
+        <div id="adminAuditSection" class="pt-5 border-t space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="font-semibold text-slate-800 text-sm">Log Audit Keselamatan (Admin & Kaunselor)</h4>
+            <div id="adminAuditActions" class="hidden flex items-center gap-2">
+              <button type="button" onclick="exportAuditJson()" class="text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">
+                Eksport Audit
+              </button>
+              <button type="button" onclick="resetAuditLog()" class="text-xs bg-red-600 text-white hover:bg-red-700 px-3 py-1.5 rounded font-semibold">
+                Reset Log Audit
+              </button>
+            </div>
+          </div>
+          <ul id="auditList" class="text-xs text-slate-600 space-y-1 max-h-56 overflow-y-auto bg-slate-50 border rounded p-3"></ul>
         </div>
       </section>
     </main>
@@ -515,6 +542,13 @@
       { id: 'u3', username: 'sunarti_abu', passwordHash: 'Sipk@2026', name: 'SUNARTI BINTI ABU', role: 'kaunselor' },
       { id: 'u4', username: 'amt_prsd', passwordHash: 'Prsd@2026', name: 'AMT / Ahli PRSD', role: 'prsd' },
       { id: 'u5', username: 'akrab_kent', passwordHash: 'Akrab@2026', name: 'Ahli AKRAB Kent', role: 'akrab' }
+    ];
+
+    const TARGET_ROLE_ACCOUNTS = [
+      { id: 'u2', label: 'Kaunselor SIPK' },
+      { id: 'u3', label: 'Kaunselor SIPK' },
+      { id: 'u4', label: 'AMT / Ahli PRSD' },
+      { id: 'u5', label: 'AKRAB Kent' }
     ];
 
     const seedUnit = () => ({
@@ -577,6 +611,120 @@
       if (!user) return false;
       if (user.role === 'admin' || user.role === 'kaunselor') return true;
       return user.role === unitKey;
+    }
+
+    function renderTargetRoleResetList() {
+      const box = document.getElementById('targetRoleResetList');
+      if (!box) return;
+
+      box.innerHTML = TARGET_ROLE_ACCOUNTS.map(meta => {
+        const user = state.users.find(u => u.id === meta.id);
+        if (!user) return '';
+        return `
+          <div class="p-3 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center text-sm">
+            <div class="lg:col-span-4">
+              <div class="text-xs font-bold text-portal uppercase">${meta.label}</div>
+              <div class="font-medium text-slate-900 truncate">${escapeAttr(user.name)}</div>
+              <div class="text-xs text-slate-500">ID: <span class="font-mono">${escapeAttr(user.username)}</span></div>
+            </div>
+            <div class="lg:col-span-3">
+              <input id="roleNewId_${user.id}" type="text" value="${escapeAttr(user.username)}" placeholder="ID Pengguna" class="w-full border rounded px-2.5 py-1.5 text-xs bg-white" />
+            </div>
+            <div class="lg:col-span-3">
+              <input id="roleNewPass_${user.id}" type="password" placeholder="Kata Laluan Baharu" class="w-full border rounded px-2.5 py-1.5 text-xs bg-white" />
+            </div>
+            <div class="lg:col-span-2 flex lg:justify-end gap-1.5">
+              <button type="button" onclick="updateRolePassword('${user.id}', '${escapeAttr(meta.label)}')" class="text-xs bg-navy text-white px-2.5 py-1.5 rounded font-semibold hover:bg-navy-mid">
+                Tukar
+              </button>
+              <button type="button" onclick="resetRoleDefault('${user.id}', '${escapeAttr(meta.label)}')" class="text-xs border bg-white px-2 py-1.5 rounded hover:bg-slate-100">
+                Reset
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateRolePassword(userId, label) {
+      const u = currentUser();
+      if (!u || !['admin', 'kaunselor'].includes(u.role)) {
+        return showToast('Hanya Admin atau Kaunselor boleh menukar ID & kata laluan peranan.');
+      }
+      const target = state.users.find(x => x.id === userId);
+      if (!target) return;
+
+      const newId = (document.getElementById(`roleNewId_${userId}`)?.value || '').trim();
+      const newPass = document.getElementById(`roleNewPass_${userId}`)?.value || '';
+
+      if (!newId) return showToast('ID Pengguna tidak boleh kosong.');
+      if (!newPass.trim()) return showToast('Sila masukkan kata laluan baharu.');
+
+      target.username = newId;
+      target.passwordHash = newPass;
+
+      addAudit(`Tukar ID & kata laluan baharu bagi ${label} (${target.name}) -> ${newId}`);
+      showToast(`ID & kata laluan baharu ${label} berjaya disimpan.`);
+      renderApp();
+    }
+
+    function resetRoleDefault(userId, label) {
+      const u = currentUser();
+      if (!u || !['admin', 'kaunselor'].includes(u.role)) {
+        return showToast('Hanya Admin atau Kaunselor boleh mereset akaun.');
+      }
+      const def = DEFAULT_USERS.find(x => x.id === userId);
+      const target = state.users.find(x => x.id === userId);
+      if (!def || !target) return;
+      if (!confirm(`Reset ID & kata laluan ${label} (${def.name}) ke nilai lalai?`)) return;
+
+      target.username = def.username;
+      target.passwordHash = def.passwordHash;
+
+      addAudit(`Reset ID & kata laluan ${label} ke lalai (${def.username})`);
+      showToast(`${label} telah direset ke nilai lalai.`);
+      renderApp();
+    }
+
+    function resetTargetRolesToDefault() {
+      const u = currentUser();
+      if (!u || !['admin', 'kaunselor'].includes(u.role)) {
+        return showToast('Hanya Admin atau Kaunselor boleh mereset semua peranan.');
+      }
+      if (!confirm('Reset ID & kata laluan untuk Kaunselor SIPK, AMT / Ahli PRSD & AKRAB Kent ke lalai?')) return;
+
+      TARGET_ROLE_ACCOUNTS.forEach(meta => {
+        const def = DEFAULT_USERS.find(x => x.id === meta.id);
+        const target = state.users.find(x => x.id === meta.id);
+        if (def && target) {
+          target.username = def.username;
+          target.passwordHash = def.passwordHash;
+        }
+      });
+
+      addAudit('Reset semua peranan (Kaunselor SIPK, PRSD, AKRAB Kent) ke lalai');
+      showToast('Semua peranan sasaran telah direset ke lalai.');
+      renderApp();
+    }
+
+    function exportAuditJson() {
+      const payload = { exportedAt: new Date().toISOString(), total: state.audit.length, audit: state.audit };
+      downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), 'SIPK-KENT_audit_log.json');
+      addAudit('Eksport Log Audit Keselamatan (JSON)');
+      renderApp();
+    }
+
+    function resetAuditLog() {
+      const u = currentUser();
+      if (!u || u.role !== 'admin') {
+        return showToast('Hanya Admin Sistem boleh mereset log audit keselamatan.');
+      }
+      if (!confirm('Padam semua rekod log audit keselamatan sedia ada?')) return;
+
+      state.audit = [];
+      addAudit('Reset Log Audit Keselamatan oleh Admin Sistem');
+      showToast('Log audit keselamatan telah direset.');
+      renderApp();
     }
 
     // Yuran: AKRAB = tahunan (YYYY), PRSD & UPsK = bulanan (YYYY-MM)
@@ -1268,7 +1416,12 @@
         document.getElementById('headerUnitBadge').textContent = 'Pentadbiran Sistem';
         document.getElementById('unitTitle').textContent = 'Pentadbiran Sistem';
         document.getElementById('unitSubtitle').textContent = 'Pengurusan ID, Kata Laluan & Log Audit Keselamatan';
-        document.getElementById('adminAuditSection').classList.toggle('hidden', !['admin', 'kaunselor'].includes(u.role));
+        const canResetRoles = ['admin', 'kaunselor'].includes(u.role);
+        const isAdmin = u.role === 'admin';
+        document.getElementById('roleResetPasswordSection').classList.toggle('hidden', !canResetRoles);
+        document.getElementById('adminAuditSection').classList.toggle('hidden', !canResetRoles);
+        document.getElementById('adminAuditActions').classList.toggle('hidden', !isAdmin);
+        if (canResetRoles) renderTargetRoleResetList();
         document.getElementById('auditList').innerHTML = state.audit.map(a => `<li>[${a.time}] <b>${a.actor}</b> — ${a.action}</li>`).join('') || '<li>Tiada rekod.</li>';
         lucide.createIcons();
         return;
