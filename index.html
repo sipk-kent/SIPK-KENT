@@ -283,22 +283,11 @@
       { id: 'u5', username: 'akrab_kent', passwordHash: 'Akrab@2026', name: 'Ahli AKRAB Kent', role: 'akrab' }
     ];
 
-    const seedUnit = (label, lead, members, income, expense) => ({
-      members,
-      org: [
-        { level: 'Penaung / Penasihat', name: 'Pengarah & Ketua Jabatan HEP IPG Kampus Kent' },
-        { level: 'Penyelaras / Ketua', name: lead },
-        { level: 'AJK / Ahli Aktif', name: `${label} — Dokumentasi, Kebajikan & Program` }
-      ],
-      calendar: [
-        { date: 'Februari', title: `Mesyuarat Agung & Perancangan ${label}` },
-        { date: 'Julai', title: `Program Kesejahteraan & OPR ${label}` },
-        { date: 'November', title: `Laporan Tahunan & Penilaian ${label}` }
-      ],
-      finance: [
-        { id: crypto.randomUUID(), date: '2026-01-15', desc: `Peruntukan Awal ${label}`, type: 'income', amount: income },
-        { id: crypto.randomUUID(), date: '2026-02-20', desc: `Bahan & Dokumentasi ${label}`, type: 'expense', amount: expense }
-      ],
+    const seedUnit = () => ({
+      members: [],
+      org: [],
+      calendar: [],
+      finance: [],
       opr: [],
       docs: []
     });
@@ -308,19 +297,9 @@
       sessionUserId: null,
       activeUnit: 'akrab',
       units: {
-        akrab: seedUnit('AKRAB Kent', 'Penyelaras AKRAB IPG Kampus Kent', [
-          { name: 'HARRY JADE VICTOR', role: 'Penyelaras / Admin', status: 'Aktif' },
-          { name: 'Ahli AKRAB Kent', role: 'Pengerusi / Ahli Aktif', status: 'Aktif' }
-        ], 2500, 620),
-        upsk: seedUnit('UPsK', 'NURUL FILDZA BINTI KUMIL ABDULLAH & SUNARTI BINTI ABU', [
-          { name: 'NURUL FILDZA BINTI KUMIL ABDULLAH', role: 'Pegawai Psikologi / Kaunselor', status: 'Aktif' },
-          { name: 'SUNARTI BINTI ABU', role: 'Pegawai Psikologi / Kaunselor', status: 'Aktif' },
-          { name: 'HARRY JADE VICTOR', role: 'Penyelaras Sistem / Admin', status: 'Aktif' }
-        ], 4500, 1150),
-        prsd: seedUnit('PRSD', 'Jawatankuasa AMT PRSD IPG Kampus Kent', [
-          { name: 'AMT / Ahli PRSD', role: 'Ahli Majlis Tertinggi PRSD', status: 'Aktif' },
-          { name: 'Pembimbing Rakan Siswa 01', role: 'Fasilitator Sebaya', status: 'Aktif' }
-        ], 3000, 780)
+        akrab: seedUnit(),
+        upsk: seedUnit(),
+        prsd: seedUnit()
       },
       audit: []
     };
@@ -329,7 +308,17 @@
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? { ...DEFAULT_STATE, ...JSON.parse(raw) } : structuredClone(DEFAULT_STATE);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          units: {
+            akrab: { ...seedUnit(), ...(parsed.units?.akrab || {}) },
+            upsk: { ...seedUnit(), ...(parsed.units?.upsk || {}) },
+            prsd: { ...seedUnit(), ...(parsed.units?.prsd || {}) }
+          }
+        };
       } catch {
         return structuredClone(DEFAULT_STATE);
       }
@@ -599,15 +588,17 @@
       document.getElementById('kpiBalance').textContent = `RM ${balance.toFixed(2)}`;
 
       const canDelete = user && ['admin', 'kaunselor'].includes(user.role);
-      document.getElementById('financeTableBody').innerHTML = unit.finance.map(f => `
-        <tr>
-          <td class="py-2 whitespace-nowrap">${f.date}</td>
-          <td>${f.desc}</td>
-          <td><span class="px-2 py-0.5 rounded text-xs ${f.type === 'income' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${f.type === 'income' ? 'Pendapatan' : 'Perbelanjaan'}</span></td>
-          <td class="font-medium">${Number(f.amount).toFixed(2)}</td>
-          <td>${canDelete ? `<button onclick="deleteFinance('${f.id}')" class="text-xs text-red-600 hover:underline">Padam</button>` : ''}</td>
-        </tr>
-      `).join('');
+      document.getElementById('financeTableBody').innerHTML = unit.finance.length
+        ? unit.finance.map(f => `
+          <tr>
+            <td class="py-2 whitespace-nowrap">${f.date}</td>
+            <td>${f.desc}</td>
+            <td><span class="px-2 py-0.5 rounded text-xs ${f.type === 'income' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${f.type === 'income' ? 'Pendapatan' : 'Perbelanjaan'}</span></td>
+            <td class="font-medium">${Number(f.amount).toFixed(2)}</td>
+            <td>${canDelete ? `<button onclick="deleteFinance('${f.id}')" class="text-xs text-red-600 hover:underline">Padam</button>` : ''}</td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="5" class="py-3 text-slate-500">Belum ada rekod kewangan.</td></tr>';
 
       const ctx = document.getElementById('financeChart');
       if (financeChartInstance) financeChartInstance.destroy();
@@ -665,17 +656,23 @@
       const unit = state.units[state.activeUnit];
       renderFinance(unit, u);
 
-      document.getElementById('memberTableBody').innerHTML = unit.members.map(m =>
-        `<tr><td class="py-2 font-medium">${m.name}</td><td>${m.role}</td><td><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">${m.status}</span></td></tr>`
-      ).join('');
+      document.getElementById('memberTableBody').innerHTML = unit.members.length
+        ? unit.members.map(m =>
+          `<tr><td class="py-2 font-medium">${m.name}</td><td>${m.role}</td><td><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">${m.status}</span></td></tr>`
+        ).join('')
+        : '<tr><td colspan="3" class="py-3 text-slate-500">Belum ada ahli aktif direkodkan.</td></tr>';
 
-      document.getElementById('orgChartBox').innerHTML = unit.org.map(o =>
-        `<div class="border rounded-lg p-3 bg-slate-50"><div class="text-xs text-slate-500 font-semibold">${o.level}</div><div class="font-medium text-slate-800">${o.name}</div></div>`
-      ).join('');
+      document.getElementById('orgChartBox').innerHTML = unit.org.length
+        ? unit.org.map(o =>
+          `<div class="border rounded-lg p-3 bg-slate-50"><div class="text-xs text-slate-500 font-semibold">${o.level}</div><div class="font-medium text-slate-800">${o.name}</div></div>`
+        ).join('')
+        : '<p class="text-sm text-slate-500">Belum ada carta organisasi.</p>';
 
-      document.getElementById('calendarList').innerHTML = unit.calendar.map(c =>
-        `<div class="border rounded-lg p-3"><div class="text-xs font-bold text-gold">${c.date}</div><div class="font-medium mt-1">${c.title}</div></div>`
-      ).join('');
+      document.getElementById('calendarList').innerHTML = unit.calendar.length
+        ? unit.calendar.map(c =>
+          `<div class="border rounded-lg p-3"><div class="text-xs font-bold text-gold">${c.date}</div><div class="font-medium mt-1">${c.title}</div></div>`
+        ).join('')
+        : '<p class="text-sm text-slate-500">Belum ada program takwim tahunan.</p>';
 
       document.getElementById('oprGrid').innerHTML = unit.opr.length ? unit.opr.map(o =>
         `<div class="border rounded-lg overflow-hidden"><img src="${o.dataUrl || ''}" class="w-full h-40 object-cover" alt="${o.title}" /><div class="p-3"><div class="font-bold text-sm">${o.title}</div><div class="text-xs text-slate-500">${o.date}</div><p class="text-xs text-slate-600 mt-1">${o.summary}</p></div></div>`
