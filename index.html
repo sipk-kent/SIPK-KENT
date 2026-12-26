@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
-  
+
   <!-- SDK SUPABASE -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
@@ -83,8 +83,8 @@
       </div>
       <form id="loginForm" class="p-6 space-y-4">
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1">ID Pengguna</label>
-          <input id="loginId" type="text" required class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="cth: admin_kent" />
+          <label class="block text-sm font-medium text-slate-700 mb-1">ID Pengguna / E-mel Auth</label>
+          <input id="loginId" type="text" required class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="cth: harryjade2@gmail.com atau admin_kent" />
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Kata Laluan</label>
@@ -305,4 +305,390 @@
 
     const DEFAULT_STATE = {
       users: DEFAULT_USERS,
-      session
+      sessionUserId: null,
+      activeUnit: 'akrab',
+      units: {
+        akrab: seedUnit('AKRAB Kent', 'Penyelaras AKRAB IPG Kampus Kent', [
+          { name: 'HARRY JADE VICTOR', role: 'Penyelaras / Admin', status: 'Aktif' },
+          { name: 'Ahli AKRAB Kent', role: 'Pengerusi / Ahli Aktif', status: 'Aktif' }
+        ], 2500, 620),
+        upsk: seedUnit('UPsK', 'NURUL FILDZA BINTI KUMIL ABDULLAH & SUNARTI BINTI ABU', [
+          { name: 'NURUL FILDZA BINTI KUMIL ABDULLAH', role: 'Pegawai Psikologi / Kaunselor', status: 'Aktif' },
+          { name: 'SUNARTI BINTI ABU', role: 'Pegawai Psikologi / Kaunselor', status: 'Aktif' },
+          { name: 'HARRY JADE VICTOR', role: 'Penyelaras Sistem / Admin', status: 'Aktif' }
+        ], 4500, 1150),
+        prsd: seedUnit('PRSD', 'Jawatankuasa AMT PRSD IPG Kampus Kent', [
+          { name: 'AMT / Ahli PRSD', role: 'Ahli Majlis Tertinggi PRSD', status: 'Aktif' },
+          { name: 'Pembimbing Rakan Siswa 01', role: 'Fasilitator Sebaya', status: 'Aktif' }
+        ], 3000, 780)
+      },
+      audit: []
+    };
+
+    let state = loadState();
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? { ...DEFAULT_STATE, ...JSON.parse(raw) } : structuredClone(DEFAULT_STATE);
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+    function currentUser() {
+      return state.users.find(u => u.id === state.sessionUserId) || null;
+    }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+    function addAudit(action) {
+      const u = currentUser();
+      state.audit.unshift({
+        time: new Date().toLocaleString('ms-MY'),
+        actor: u ? `${u.name} (${u.role})` : 'Sistem',
+        action
+      });
+      state.audit = state.audit.slice(0, 120);
+      saveState();
+    }
+    function canAccessUnit(user, unitKey) {
+      if (!user) return false;
+      if (user.role === 'admin' || user.role === 'kaunselor') return true;
+      return user.role === unitKey;
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('loginId').value.trim();
+      const pass = document.getElementById('loginPass').value;
+      const err = document.getElementById('loginError');
+      err.classList.add('hidden');
+
+      if (id.includes('@')) {
+        try {
+          const session = await sipkLoginAuth(id, pass);
+          let found = state.users.find(u => u.username === id || u.email === id);
+          if (!found) {
+            found = {
+              id: session.user.id,
+              username: id,
+              email: id,
+              name: session.user.email || 'HARRY JADE VICTOR',
+              role: 'admin'
+            };
+            state.users.push(found);
+          }
+          state.sessionUserId = found.id;
+          addAudit('Log masuk Supabase Auth ke SIPK KENT');
+          renderApp();
+          return;
+        } catch (authErr) {
+          err.textContent = authErr.message || 'Log masuk Supabase Auth gagal.';
+          err.classList.remove('hidden');
+          return;
+        }
+      }
+
+      const found = state.users.find(u => u.username === id && u.passwordHash === pass);
+      if (!found) {
+        err.textContent = 'ID Pengguna atau Kata Laluan tidak sah.';
+        err.classList.remove('hidden');
+        return;
+      }
+      state.sessionUserId = found.id;
+      if (found.role === 'prsd' || found.role === 'akrab') state.activeUnit = found.role;
+      addAudit('Log masuk ke SIPK KENT');
+      renderApp();
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      addAudit('Log keluar daripada SIPK KENT');
+      try { await sb.auth.signOut(); } catch {}
+      state.sessionUserId = null;
+      saveState();
+      renderApp();
+    });
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const u = currentUser();
+        const target = btn.dataset.unit;
+        if (target !== 'accounts' && !canAccessUnit(u, target)) {
+          showToast('Akses unit ini dihadkan mengikut peranan anda.');
+          return;
+        }
+        state.activeUnit = target;
+        saveState();
+        renderApp();
+      });
+    });
+
+    document.getElementById('changeCredForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const u = currentUser();
+      if (!u) return;
+      u.username = document.getElementById('newUserId').value.trim();
+      u.passwordHash = document.getElementById('newPassword').value;
+      addAudit(`Mengemaskini ID/kata laluan sendiri (${u.username})`);
+      e.target.reset();
+      showToast('ID dan kata laluan berjaya dikemaskini.');
+      renderApp();
+    });
+
+    // Modal helpers
+    let modalSaveHandler = null;
+    function openModal(title, html, onSave) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = html;
+      modalSaveHandler = onSave;
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+    }
+    function closeModal() {
+      document.getElementById('modalBackdrop').classList.add('hidden');
+      modalSaveHandler = null;
+    }
+    document.getElementById('modalSaveBtn').addEventListener('click', () => {
+      if (modalSaveHandler) modalSaveHandler();
+    });
+
+    function openFinanceModal() {
+      openModal('Tambah Rekod Kewangan', `
+        <input id="finDate" type="date" class="w-full border rounded-lg px-3 py-2" value="${new Date().toISOString().slice(0,10)}" />
+        <input id="finDesc" type="text" placeholder="Butiran transaksi" class="w-full border rounded-lg px-3 py-2" />
+        <select id="finType" class="w-full border rounded-lg px-3 py-2">
+          <option value="income">Peruntukan / Pendapatan</option>
+          <option value="expense">Perbelanjaan</option>
+        </select>
+        <input id="finAmount" type="number" step="0.01" min="0" placeholder="Jumlah (RM)" class="w-full border rounded-lg px-3 py-2" />
+      `, () => {
+        const desc = document.getElementById('finDesc').value.trim();
+        const amount = parseFloat(document.getElementById('finAmount').value);
+        if (!desc || isNaN(amount) || amount <= 0) return showToast('Sila isi butiran dan jumlah yang sah.');
+        state.units[state.activeUnit].finance.unshift({
+          id: crypto.randomUUID(),
+          date: document.getElementById('finDate').value,
+          desc,
+          type: document.getElementById('finType').value,
+          amount
+        });
+        addAudit(`Tambah rekod kewangan (${state.activeUnit.toUpperCase()}): ${desc}`);
+        closeModal();
+        renderApp();
+      });
+    }
+
+    function deleteFinance(id) {
+      const u = currentUser();
+      if (!u || !['admin', 'kaunselor'].includes(u.role)) {
+        return showToast('Hanya Admin atau Kaunselor boleh memadam rekod kewangan.');
+      }
+      const unit = state.units[state.activeUnit];
+      unit.finance = unit.finance.filter(f => f.id !== id);
+      addAudit(`Padam rekod kewangan (${state.activeUnit.toUpperCase()})`);
+      renderApp();
+    }
+
+    function openMemberModal() {
+      openModal('Tambah Ahli Aktif', `
+        <input id="memName" type="text" placeholder="Nama penuh ahli" class="w-full border rounded-lg px-3 py-2" />
+        <input id="memRole" type="text" placeholder="Jawatan / Peranan" class="w-full border rounded-lg px-3 py-2" value="Ahli Aktif" />
+      `, () => {
+        const name = document.getElementById('memName').value.trim();
+        if (!name) return showToast('Sila masukkan nama ahli.');
+        state.units[state.activeUnit].members.push({
+          name,
+          role: document.getElementById('memRole').value.trim() || 'Ahli Aktif',
+          status: 'Aktif'
+        });
+        addAudit(`Tambah ahli ${name} ke ${state.activeUnit.toUpperCase()}`);
+        closeModal();
+        renderApp();
+      });
+    }
+
+    function openCalendarModal() {
+      openModal('Tambah Program Takwim Tahunan', `
+        <input id="calMonth" type="text" placeholder="Bulan / Tarikh (cth: Ogos)" class="w-full border rounded-lg px-3 py-2" />
+        <input id="calTitle" type="text" placeholder="Nama program / aktiviti" class="w-full border rounded-lg px-3 py-2" />
+      `, () => {
+        const date = document.getElementById('calMonth').value.trim();
+        const title = document.getElementById('calTitle').value.trim();
+        if (!date || !title) return showToast('Sila lengkapkan bulan dan nama program.');
+        state.units[state.activeUnit].calendar.push({ date, title });
+        addAudit(`Tambah takwim ${state.activeUnit.toUpperCase()}: ${title}`);
+        closeModal();
+        renderApp();
+      });
+    }
+
+    function openOprModal() {
+      openModal('Muat Naik Gambar & OPR', `
+        <input id="oprTitle" type="text" placeholder="Tajuk aktiviti OPR" class="w-full border rounded-lg px-3 py-2" />
+        <textarea id="oprSummary" rows="3" placeholder="Ringkasan OPR (objektif, kehadiran & impak)" class="w-full border rounded-lg px-3 py-2"></textarea>
+        <input id="oprFile" type="file" accept="image/*" class="w-full border rounded-lg px-3 py-2" />
+      `, async () => {
+        const file = document.getElementById('oprFile').files?.[0];
+        const title = document.getElementById('oprTitle').value.trim();
+        if (!file || !title) return showToast('Sila pilih gambar dan masukkan tajuk OPR.');
+        const summary = document.getElementById('oprSummary').value.trim() || '-';
+        try {
+          showToast('Memuat naik gambar OPR ke Supabase...');
+          const storagePath = await sipkUploadDokumentasiOpr(state.activeUnit, file);
+          const signedUrl = await sipkSignedUrl('dokumentasi-opr', storagePath);
+          state.units[state.activeUnit].opr.unshift({
+            title, summary, storagePath, dataUrl: signedUrl, date: new Date().toLocaleDateString('ms-MY')
+          });
+          addAudit(`Muat naik OPR (${state.activeUnit.toUpperCase()}): ${title}`);
+          closeModal();
+          showToast('Gambar OPR berjaya disimpan ke Supabase.');
+          renderApp();
+        } catch (err) {
+          showToast('Ralat muat naik OPR: ' + (err.message || err));
+        }
+      });
+    }
+
+    async function handleDocUpload(ev) {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const type = document.getElementById('docTypeSelect').value;
+      try {
+        showToast(`Memuat naik ${type} ke Supabase...`);
+        const storagePath = await sipkUploadKertasKerja(state.activeUnit, file);
+        state.units[state.activeUnit].docs.unshift({
+          type, name: file.name, size: file.size, storagePath
+        });
+        addAudit(`Muat naik ${type} (${state.activeUnit.toUpperCase()}): ${file.name}`);
+        showToast(`${type} berjaya disimpan ke Supabase.`);
+        renderApp();
+      } catch (err) {
+        showToast('Ralat muat naik fail: ' + (err.message || err));
+      } finally {
+        ev.target.value = '';
+      }
+    }
+
+    async function downloadDoc(idx) {
+      const doc = state.units[state.activeUnit].docs[idx];
+      if (!doc) return;
+      try {
+        const url = doc.storagePath
+          ? await sipkSignedUrl('kertas-kerja', doc.storagePath)
+          : doc.dataUrl;
+        window.open(url, '_blank');
+        addAudit(`Muat turun fail: ${doc.name}`);
+        renderApp();
+      } catch (err) {
+        showToast('Gagal menjana pautan fail: ' + (err.message || err));
+      }
+    }
+
+    function renderFinance(unit, user) {
+      const income = unit.finance.filter(f => f.type === 'income').reduce((s, f) => s + Number(f.amount || 0), 0);
+      const expense = unit.finance.filter(f => f.type === 'expense').reduce((s, f) => s + Number(f.amount || 0), 0);
+      const balance = income - expense;
+
+      document.getElementById('kpiIncome').textContent = `RM ${income.toFixed(2)}`;
+      document.getElementById('kpiExpense').textContent = `RM ${expense.toFixed(2)}`;
+      document.getElementById('kpiBalance').textContent = `RM ${balance.toFixed(2)}`;
+
+      const canDelete = user && ['admin', 'kaunselor'].includes(user.role);
+      document.getElementById('financeTableBody').innerHTML = unit.finance.map(f => `
+        <tr>
+          <td class="py-2 whitespace-nowrap">${f.date}</td>
+          <td>${f.desc}</td>
+          <td><span class="px-2 py-0.5 rounded text-xs ${f.type === 'income' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${f.type === 'income' ? 'Pendapatan' : 'Perbelanjaan'}</span></td>
+          <td class="font-medium">${Number(f.amount).toFixed(2)}</td>
+          <td>${canDelete ? `<button onclick="deleteFinance('${f.id}')" class="text-xs text-red-600 hover:underline">Padam</button>` : ''}</td>
+        </tr>
+      `).join('');
+
+      const ctx = document.getElementById('financeChart');
+      if (financeChartInstance) financeChartInstance.destroy();
+      financeChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Peruntukan', 'Perbelanjaan', 'Baki Semasa'],
+          datasets: [{
+            label: 'Jumlah (RM)',
+            data: [income, expense, balance],
+            backgroundColor: ['#0f766e', '#e11d48', '#0f294a']
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+    }
+
+    function renderApp() {
+      const u = currentUser();
+      document.getElementById('loginView').classList.toggle('hidden', !!u);
+      document.getElementById('appView').classList.toggle('hidden', !u);
+      if (!u) return;
+
+      document.getElementById('userBadge').innerHTML = `<div class="font-semibold">${u.name}</div><div class="text-gold uppercase">${u.role}</div>`;
+      document.getElementById('auditSummary').textContent = `Rekod Audit: ${state.audit.length}`;
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const key = btn.dataset.unit;
+        const allowed = key === 'accounts' || canAccessUnit(u, key);
+        const active = key === state.activeUnit;
+        btn.className = `nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left ${active ? 'bg-navy-mid text-gold font-semibold' : 'hover:bg-navy-mid'} ${!allowed ? 'opacity-40' : ''}`;
+      });
+
+      const isAccounts = state.activeUnit === 'accounts';
+      document.getElementById('unitContent').classList.toggle('hidden', isAccounts);
+      document.getElementById('accountsContent').classList.toggle('hidden', !isAccounts);
+
+      if (isAccounts) {
+        const canSeeAudit = u.role === 'admin' || u.role === 'kaunselor';
+        document.getElementById('adminAuditSection').classList.toggle('hidden', !canSeeAudit);
+        document.getElementById('auditList').innerHTML = state.audit.map(a => `<li>[${a.time}] <b>${a.actor}</b> — ${a.action}</li>`).join('') || '<li>Tiada rekod.</li>';
+        lucide.createIcons();
+        return;
+      }
+
+      const titles = {
+        akrab: ['Dashboard AKRAB Kent', 'Ahli Aktif, Carta Organisasi, Takwim Tahunan, OPR, Fail Rasmi & Kewangan'],
+        upsk: ['Dashboard UPsK', 'Unit Psikologi & Kaunseling IPG Kampus Kent — Ahli, Carta, Takwim, OPR, Fail & Kewangan'],
+        prsd: ['Dashboard PRSD', 'Pembimbing Rakan Siswa Pendidik IPG Kampus Kent — Ahli, Carta, Takwim, OPR, Fail & Kewangan']
+      };
+      const [t, s] = titles[state.activeUnit];
+      document.getElementById('unitTitle').textContent = t;
+      document.getElementById('unitSubtitle').textContent = s;
+
+      const unit = state.units[state.activeUnit];
+      renderFinance(unit, u);
+
+      document.getElementById('memberTableBody').innerHTML = unit.members.map(m =>
+        `<tr><td class="py-2 font-medium">${m.name}</td><td>${m.role}</td><td><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">${m.status}</span></td></tr>`
+      ).join('');
+
+      document.getElementById('orgChartBox').innerHTML = unit.org.map(o =>
+        `<div class="border rounded-lg p-3 bg-slate-50"><div class="text-xs text-slate-500 font-semibold">${o.level}</div><div class="font-medium text-slate-800">${o.name}</div></div>`
+      ).join('');
+
+      document.getElementById('calendarList').innerHTML = unit.calendar.map(c =>
+        `<div class="border rounded-lg p-3"><div class="text-xs font-bold text-gold">${c.date}</div><div class="font-medium mt-1">${c.title}</div></div>`
+      ).join('');
+
+      document.getElementById('oprGrid').innerHTML = unit.opr.length ? unit.opr.map(o =>
+        `<div class="border rounded-lg overflow-hidden"><img src="${o.dataUrl || ''}" class="w-full h-40 object-cover" alt="${o.title}" /><div class="p-3"><div class="font-bold text-sm">${o.title}</div><div class="text-xs text-slate-500">${o.date}</div><p class="text-xs text-slate-600 mt-1">${o.summary}</p></div></div>`
+      ).join('') : '<p class="text-sm text-slate-500">Belum ada dokumentasi OPR dimuat naik.</p>';
+
+      document.getElementById('docTableBody').innerHTML = unit.docs.length ? unit.docs.map((d, i) =>
+        `<tr><td class="py-2">${d.type}</td><td class="font-medium">${d.name}</td><td>${(d.size / 1024).toFixed(1)} KB</td><td><button onclick="downloadDoc(${i})" class="text-xs bg-slate-900 text-white px-2.5 py-1 rounded">Muat Turun</button></td></tr>`
+      ).join('') : '<tr><td colspan="4" class="py-3 text-slate-500">Belum ada kertas cadangan atau minit mesyuarat.</td></tr>';
+
+      lucide.createIcons();
+    }
+
+    renderApp();
+  </script>
+</body>
+</html>
