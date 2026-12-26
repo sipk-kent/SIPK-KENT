@@ -47,28 +47,6 @@
         <button type="submit" class="w-full bg-navy text-white py-2.5 rounded-lg font-semibold hover:bg-navy-mid transition">
           Log Masuk ke SIPK KENT
         </button>
-
-        <div class="pt-3 border-t space-y-2">
-          <div class="text-xs font-semibold text-slate-800">Akses Demo Pantas (4 Peranan):</div>
-          <div class="grid grid-cols-2 gap-2 text-xs">
-            <button type="button" onclick="quickLogin('admin_kent','Kent@2026')" class="border rounded-lg p-2 text-left hover:bg-slate-50">
-              <div class="font-bold text-slate-900">Admin Sistem</div>
-              <div class="text-slate-500">HARRY JADE VICTOR</div>
-            </button>
-            <button type="button" onclick="quickLogin('nurul_fildza','Sipk@2026')" class="border rounded-lg p-2 text-left hover:bg-slate-50">
-              <div class="font-bold text-slate-900">Kaunselor SIPK</div>
-              <div class="text-slate-500">NURUL FILDZA</div>
-            </button>
-            <button type="button" onclick="quickLogin('amt_prsd','Prsd@2026')" class="border rounded-lg p-2 text-left hover:bg-slate-50">
-              <div class="font-bold text-slate-900">AMT / Ahli PRSD</div>
-              <div class="text-slate-500">Dashboard PRSD</div>
-            </button>
-            <button type="button" onclick="quickLogin('akrab_kent','Akrab@2026')" class="border rounded-lg p-2 text-left hover:bg-slate-50">
-              <div class="font-bold text-slate-900">AKRAB Kent</div>
-              <div class="text-slate-500">Dashboard AKRAB</div>
-            </button>
-          </div>
-        </div>
       </form>
     </div>
   </section>
@@ -336,12 +314,6 @@
       if (!user) return false;
       if (user.role === 'admin' || user.role === 'kaunselor') return true;
       return user.role === unitKey;
-    }
-
-    function quickLogin(username, password) {
-      document.getElementById('loginId').value = username;
-      document.getElementById('loginPass').value = password;
-      document.getElementById('loginForm').requestSubmit();
     }
 
     document.getElementById('loginForm').addEventListener('submit', (e) => {
