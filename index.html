@@ -205,7 +205,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" id="backToGridBtn" onclick="switchViewMode('grid')" class="hidden text-xs bg-navy text-white px-3 py-1.5 rounded font-medium">
-            ← Kembali ke Modul
+            ← Kembali ke Dashboard
           </button>
           <button type="button" onclick="window.print()" class="text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">Cetak Laporan</button>
           <button type="button" onclick="exportFinanceCsv()" class="text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">CSV Kewangan</button>
@@ -215,12 +215,12 @@
         </div>
       </div>
 
-      <!-- 1. GRID MODUL 3 KOLOM -->
+      <!-- 1. GRID 3 KOLOM -->
       <section id="portalGridSection">
         <div id="portalGrid" class="portal-grid"></div>
       </section>
 
-      <!-- 2. PANEL KERJA MODUL -->
+      <!-- 2. PANEL KERJA -->
       <div id="unitDetailPanels" class="hidden space-y-6">
         <!-- AHLI AKTIF & STATUS YURAN -->
         <section id="sec-members" class="bg-white border border-slate-300 p-5 space-y-4">
@@ -527,7 +527,7 @@
 
       const tiles = [
         {
-          title: 'MODUL KEAHLIAN & YURAN',
+          title: 'KEAHLIAN & YURAN',
           icon: 'users',
           bg: 'bg-sky-100 text-sky-900',
           rows: [
@@ -538,7 +538,7 @@
           ]
         },
         {
-          title: 'MODUL KEWANGAN & PERBELANJAAN',
+          title: 'KEWANGAN & PERBELANJAAN',
           icon: 'wallet',
           bg: 'bg-emerald-100 text-emerald-900',
           rows: [
@@ -549,7 +549,7 @@
           ]
         },
         {
-          title: 'MODUL CARTA ORGANISASI',
+          title: 'CARTA ORGANISASI',
           icon: 'network',
           bg: 'bg-indigo-100 text-indigo-900',
           rows: [
@@ -558,7 +558,7 @@
           ]
         },
         {
-          title: 'MODUL TAKWIM TAHUNAN',
+          title: 'TAKWIM TAHUNAN',
           icon: 'calendar-days',
           bg: 'bg-amber-100 text-amber-900',
           rows: [
@@ -567,7 +567,7 @@
           ]
         },
         {
-          title: 'MODUL OPR & DOKUMENTASI',
+          title: 'OPR & DOKUMENTASI',
           icon: 'clipboard-check',
           bg: 'bg-purple-100 text-purple-900',
           rows: [
@@ -577,7 +577,7 @@
           ]
         },
         {
-          title: 'MODUL LAPORAN & AUDIT',
+          title: 'LAPORAN & AUDIT',
           icon: 'bar-chart-3',
           bg: 'bg-rose-100 text-rose-900',
           rows: [
