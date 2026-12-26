@@ -52,6 +52,12 @@
       if (error) throw error;
       return data.signedUrl;
     }
+
+    async function sipkDeleteStorageFile(bucket, path) {
+      if (!path) return;
+      const { error } = await sb.storage.from(bucket).remove([path]);
+      if (error) throw error;
+    }
   </script>
 
   <style>
@@ -66,6 +72,13 @@
     .bg-navy-mid { background: var(--navy-mid); }
     .text-gold { color: var(--gold); }
     .border-gold { border-color: var(--gold); }
+
+    @media print {
+      aside, .no-print, #modalBackdrop, #toast { display: none !important; }
+      main { padding: 0 !important; }
+      body { background: #fff !important; }
+      section { break-inside: avoid; box-shadow: none !important; border-color: #cbd5e1 !important; }
+    }
   </style>
 </head>
 <body class="min-h-screen">
@@ -133,7 +146,13 @@
           <h2 id="unitTitle" class="text-2xl font-bold text-slate-900">Dashboard AKRAB Kent</h2>
           <p id="unitSubtitle" class="text-sm text-slate-600">Ahli Aktif, Carta Organisasi, Takwim Tahunan, OPR, Fail Rasmi & Kewangan</p>
         </div>
-        <div id="auditSummary" class="text-xs bg-white border rounded-lg px-3 py-2 text-slate-600"></div>
+        <div class="flex flex-wrap items-center gap-2 no-print">
+          <button type="button" onclick="window.print()" class="text-xs bg-white border hover:bg-slate-50 px-3 py-2 rounded-lg font-medium">Cetak Laporan</button>
+          <button type="button" onclick="exportFinanceCsv()" class="text-xs bg-white border hover:bg-slate-50 px-3 py-2 rounded-lg font-medium">CSV Kewangan</button>
+          <button type="button" onclick="exportMembersCsv()" class="text-xs bg-white border hover:bg-slate-50 px-3 py-2 rounded-lg font-medium">CSV Ahli</button>
+          <button type="button" onclick="exportUnitJson()" class="text-xs bg-white border hover:bg-slate-50 px-3 py-2 rounded-lg font-medium">Backup JSON</button>
+          <div id="auditSummary" class="text-xs bg-white border rounded-lg px-3 py-2 text-slate-600"></div>
+        </div>
       </header>
 
       <!-- KANDUNGAN UNIT -->
@@ -142,7 +161,15 @@
         <section class="bg-white rounded-xl border p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-bold text-slate-900">Kewangan & Penyata Perbelanjaan</h3>
-            <button onclick="openFinanceModal()" class="text-xs bg-navy text-white px-3 py-1.5 rounded-lg">+ Tambah Rekod Kewangan</button>
+            <div class="flex flex-wrap items-center gap-2 no-print">
+              <select id="finFilterType" onchange="renderApp()" class="text-xs border rounded-lg px-2 py-1.5">
+                <option value="all">Semua Jenis</option>
+                <option value="income">Pendapatan</option>
+                <option value="expense">Perbelanjaan</option>
+              </select>
+              <input id="finFilterMonth" type="month" onchange="renderApp()" class="text-xs border rounded-lg px-2 py-1.5" />
+              <button onclick="openFinanceModal()" class="text-xs bg-navy text-white px-3 py-1.5 rounded-lg">+ Tambah Rekod Kewangan</button>
+            </div>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -167,7 +194,7 @@
             <div class="overflow-x-auto">
               <table class="w-full text-sm text-left">
                 <thead class="border-b text-slate-500">
-                  <tr><th class="py-2">Tarikh</th><th>Butiran</th><th>Jenis</th><th>Jumlah (RM)</th><th></th></tr>
+                  <tr><th class="py-2">Tarikh</th><th>Butiran</th><th>Jenis</th><th>Jumlah (RM)</th><th class="no-print text-right">Tindakan</th></tr>
                 </thead>
                 <tbody id="financeTableBody" class="divide-y"></tbody>
               </table>
@@ -178,14 +205,17 @@
         <!-- 2. Ahli Aktif & Carta Organisasi -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <section class="bg-white rounded-xl border p-5 space-y-3">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="font-bold text-slate-900">Senarai Ahli Aktif</h3>
-              <button onclick="openMemberModal()" class="text-xs bg-navy text-white px-3 py-1.5 rounded-lg">+ Tambah Ahli</button>
+              <div class="flex items-center gap-2 no-print">
+                <input id="memberSearch" type="text" oninput="renderMembersOnly()" placeholder="Cari nama / jawatan..." class="text-xs border rounded-lg px-2.5 py-1.5 w-40" />
+                <button onclick="openMemberModal()" class="text-xs bg-navy text-white px-3 py-1.5 rounded-lg">+ Tambah Ahli</button>
+              </div>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-sm text-left">
                 <thead class="border-b text-slate-500">
-                  <tr><th class="py-2">Nama</th><th>Jawatan / Peranan</th><th>Status</th></tr>
+                  <tr><th class="py-2">Nama</th><th>Jawatan / Peranan</th><th>Status</th><th class="no-print text-right">Tindakan</th></tr>
                 </thead>
                 <tbody id="memberTableBody" class="divide-y"></tbody>
               </table>
@@ -195,7 +225,7 @@
           <section class="bg-white rounded-xl border p-5 space-y-3">
             <div class="flex items-center justify-between">
               <h3 class="font-bold text-slate-900">Carta Organisasi</h3>
-              <button onclick="openOrgModal()" class="text-xs bg-navy text-white px-3 py-1.5 rounded-lg">+ Tambah Jawatan</button>
+              <button onclick="openOrgModal()" class="no-print text-xs bg-navy text-white px-3 py-1.5 rounded-lg">+ Tambah Jawatan</button>
             </div>
             <div id="orgChartBox" class="space-y-2 text-sm"></div>
           </section>
@@ -205,7 +235,7 @@
         <section class="bg-white rounded-xl border p-5 space-y-3">
           <div class="flex items-center justify-between">
             <h3 class="font-bold text-slate-900">Takwim Tahunan</h3>
-            <button onclick="openCalendarModal()" class="text-xs bg-navy text-white px-3 py-1.5 rounded-lg">+ Tambah Program</button>
+            <button onclick="openCalendarModal()" class="no-print text-xs bg-navy text-white px-3 py-1.5 rounded-lg">+ Tambah Program</button>
           </div>
           <div id="calendarList" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm"></div>
         </section>
@@ -214,7 +244,7 @@
         <section class="bg-white rounded-xl border p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-bold text-slate-900">Dokumentasi Bergambar & OPR Aktiviti</h3>
-            <button onclick="openOprModal()" class="text-xs bg-navy text-white px-3 py-1.5 rounded-lg">+ Muat Naik Gambar & OPR</button>
+            <button onclick="openOprModal()" class="no-print text-xs bg-navy text-white px-3 py-1.5 rounded-lg">+ Muat Naik Gambar & OPR</button>
           </div>
           <div id="oprGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
         </section>
@@ -223,7 +253,12 @@
         <section class="bg-white rounded-xl border p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-bold text-slate-900">Fail Kertas Cadangan & Minit Mesyuarat</h3>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2 no-print">
+              <select id="docFilterType" onchange="renderApp()" class="text-xs border rounded-lg px-2 py-1.5">
+                <option value="all">Semua Fail</option>
+                <option value="Kertas Cadangan">Kertas Cadangan</option>
+                <option value="Minit Mesyuarat">Minit Mesyuarat</option>
+              </select>
               <select id="docTypeSelect" class="text-xs border rounded-lg px-2 py-1.5">
                 <option value="Kertas Cadangan">Kertas Cadangan</option>
                 <option value="Minit Mesyuarat">Minit Mesyuarat</option>
@@ -237,7 +272,7 @@
           <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
               <thead class="border-b text-slate-500">
-                <tr><th class="py-2">Jenis</th><th>Nama Fail</th><th>Saiz</th><th>Tindakan</th></tr>
+                <tr><th class="py-2">Jenis</th><th>Nama Fail</th><th>Saiz</th><th class="no-print text-right">Tindakan</th></tr>
               </thead>
               <tbody id="docTableBody" class="divide-y"></tbody>
             </table>
@@ -332,6 +367,9 @@
     function currentUser() {
       return state.users.find(u => u.id === state.sessionUserId) || null;
     }
+    function escapeAttr(val) {
+      return String(val ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    }
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
@@ -353,6 +391,56 @@
       if (!user) return false;
       if (user.role === 'admin' || user.role === 'kaunselor') return true;
       return user.role === unitKey;
+    }
+
+    function downloadBlob(blob, filename) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function exportFinanceCsv() {
+      const unitKey = state.activeUnit;
+      const rows = state.units[unitKey]?.finance || [];
+      const lines = [
+        'Tarikh,Butiran,Jenis,Jumlah (RM)',
+        ...rows.map(f => [
+          f.date,
+          `"${String(f.desc || '').replace(/"/g, '""')}"`,
+          f.type === 'income' ? 'Pendapatan' : 'Perbelanjaan',
+          Number(f.amount || 0).toFixed(2)
+        ].join(','))
+      ];
+      downloadBlob(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), `SIPK-KENT_${unitKey}_kewangan.csv`);
+      addAudit(`Eksport CSV kewangan (${unitKey.toUpperCase()})`);
+    }
+
+    function exportMembersCsv() {
+      const unitKey = state.activeUnit;
+      const rows = state.units[unitKey]?.members || [];
+      const lines = [
+        'Nama,Jawatan / Peranan,Status',
+        ...rows.map(m => [
+          `"${String(m.name || '').replace(/"/g, '""')}"`,
+          `"${String(m.role || '').replace(/"/g, '""')}"`,
+          m.status || 'Aktif'
+        ].join(','))
+      ];
+      downloadBlob(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), `SIPK-KENT_${unitKey}_ahli.csv`);
+      addAudit(`Eksport CSV ahli (${unitKey.toUpperCase()})`);
+    }
+
+    function exportUnitJson() {
+      const unitKey = state.activeUnit;
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        unit: unitKey,
+        data: state.units[unitKey]
+      };
+      downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), `SIPK-KENT_${unitKey}_backup.json`);
+      addAudit(`Backup JSON unit (${unitKey.toUpperCase()})`);
     }
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -449,27 +537,46 @@
       if (modalSaveHandler) modalSaveHandler();
     });
 
-    function openFinanceModal() {
-      openModal('Tambah Rekod Kewangan', `
-        <input id="finDate" type="date" class="w-full border rounded-lg px-3 py-2" value="${new Date().toISOString().slice(0,10)}" />
-        <input id="finDesc" type="text" placeholder="Butiran transaksi" class="w-full border rounded-lg px-3 py-2" />
+    // Kewangan (Tambah, Edit, Padam)
+    function openFinanceModal(editId = null) {
+      const u = currentUser();
+      if (!u || !['admin', 'kaunselor'].includes(u.role)) {
+        return showToast('Hanya Admin atau Kaunselor boleh mengurus rekod kewangan.');
+      }
+      const unit = state.units[state.activeUnit];
+      const existing = editId ? unit.finance.find(f => f.id === editId) : null;
+
+      openModal(existing ? 'Kemaskini Rekod Kewangan' : 'Tambah Rekod Kewangan', `
+        <input id="finDate" type="date" class="w-full border rounded-lg px-3 py-2" value="${escapeAttr(existing?.date || new Date().toISOString().slice(0,10))}" />
+        <input id="finDesc" type="text" placeholder="Butiran transaksi" class="w-full border rounded-lg px-3 py-2" value="${escapeAttr(existing?.desc || '')}" />
         <select id="finType" class="w-full border rounded-lg px-3 py-2">
-          <option value="income">Peruntukan / Pendapatan</option>
-          <option value="expense">Perbelanjaan</option>
+          <option value="income" ${(existing?.type || 'income') === 'income' ? 'selected' : ''}>Peruntukan / Pendapatan</option>
+          <option value="expense" ${existing?.type === 'expense' ? 'selected' : ''}>Perbelanjaan</option>
         </select>
-        <input id="finAmount" type="number" step="0.01" min="0" placeholder="Jumlah (RM)" class="w-full border rounded-lg px-3 py-2" />
+        <input id="finAmount" type="number" step="0.01" min="0" placeholder="Jumlah (RM)" class="w-full border rounded-lg px-3 py-2" value="${existing ? Number(existing.amount) : ''}" />
       `, () => {
         const desc = document.getElementById('finDesc').value.trim();
         const amount = parseFloat(document.getElementById('finAmount').value);
+        const date = document.getElementById('finDate').value;
+        const type = document.getElementById('finType').value;
         if (!desc || isNaN(amount) || amount <= 0) return showToast('Sila isi butiran dan jumlah yang sah.');
-        state.units[state.activeUnit].finance.unshift({
-          id: crypto.randomUUID(),
-          date: document.getElementById('finDate').value,
-          desc,
-          type: document.getElementById('finType').value,
-          amount
-        });
-        addAudit(`Tambah rekod kewangan (${state.activeUnit.toUpperCase()}): ${desc}`);
+
+        if (existing) {
+          existing.date = date;
+          existing.desc = desc;
+          existing.type = type;
+          existing.amount = amount;
+          addAudit(`Kemaskini rekod kewangan (${state.activeUnit.toUpperCase()}): ${desc}`);
+        } else {
+          unit.finance.unshift({
+            id: crypto.randomUUID(),
+            date,
+            desc,
+            type,
+            amount
+          });
+          addAudit(`Tambah rekod kewangan (${state.activeUnit.toUpperCase()}): ${desc}`);
+        }
         closeModal();
         renderApp();
       });
@@ -481,35 +588,84 @@
         return showToast('Hanya Admin atau Kaunselor boleh memadam rekod kewangan.');
       }
       const unit = state.units[state.activeUnit];
+      const target = unit.finance.find(f => f.id === id);
+      if (!target) return;
+      if (!confirm(`Padam rekod kewangan "${target.desc}"?`)) return;
       unit.finance = unit.finance.filter(f => f.id !== id);
-      addAudit(`Padam rekod kewangan (${state.activeUnit.toUpperCase()})`);
+      addAudit(`Padam rekod kewangan (${state.activeUnit.toUpperCase()}): ${target.desc}`);
       renderApp();
     }
 
-    function openMemberModal() {
-      openModal('Tambah Ahli Aktif', `
-        <input id="memName" type="text" placeholder="Nama penuh ahli" class="w-full border rounded-lg px-3 py-2" />
-        <input id="memRole" type="text" placeholder="Jawatan / Peranan" class="w-full border rounded-lg px-3 py-2" value="Ahli Aktif" />
+    // Ahli Aktif (Tambah, Edit, Padam)
+    function openMemberModal(editIdx = null) {
+      const unit = state.units[state.activeUnit];
+      const existing = editIdx !== null ? unit.members[editIdx] : null;
+      openModal(existing ? 'Kemaskini Ahli Aktif' : 'Tambah Ahli Aktif', `
+        <input id="memName" type="text" placeholder="Nama penuh ahli" class="w-full border rounded-lg px-3 py-2" value="${escapeAttr(existing?.name || '')}" />
+        <input id="memRole" type="text" placeholder="Jawatan / Peranan" class="w-full border rounded-lg px-3 py-2" value="${escapeAttr(existing?.role || 'Ahli Aktif')}" />
+        <select id="memStatus" class="w-full border rounded-lg px-3 py-2">
+          <option value="Aktif" ${(existing?.status || 'Aktif') === 'Aktif' ? 'selected' : ''}>Aktif</option>
+          <option value="Tidak Aktif" ${existing?.status === 'Tidak Aktif' ? 'selected' : ''}>Tidak Aktif</option>
+        </select>
       `, () => {
         const name = document.getElementById('memName').value.trim();
         if (!name) return showToast('Sila masukkan nama ahli.');
-        state.units[state.activeUnit].members.push({
+        const entry = {
           name,
           role: document.getElementById('memRole').value.trim() || 'Ahli Aktif',
-          status: 'Aktif'
-        });
-        addAudit(`Tambah ahli ${name} ke ${state.activeUnit.toUpperCase()}`);
+          status: document.getElementById('memStatus').value
+        };
+        if (existing) {
+          unit.members[editIdx] = entry;
+          addAudit(`Kemaskini ahli ${name} (${state.activeUnit.toUpperCase()})`);
+        } else {
+          unit.members.push(entry);
+          addAudit(`Tambah ahli ${name} ke ${state.activeUnit.toUpperCase()}`);
+        }
         closeModal();
         renderApp();
       });
     }
 
+    function deleteMember(idx) {
+      const unit = state.units[state.activeUnit];
+      const removed = unit.members[idx];
+      if (!removed) return;
+      if (!confirm(`Padam ahli "${removed.name}" daripada senarai?`)) return;
+      unit.members.splice(idx, 1);
+      addAudit(`Padam ahli ${removed.name} (${state.activeUnit.toUpperCase()})`);
+      renderApp();
+    }
+
+    function renderMembersOnly() {
+      const unit = state.units[state.activeUnit];
+      const q = (document.getElementById('memberSearch')?.value || '').trim().toLowerCase();
+      const filtered = unit.members
+        .map((m, idx) => ({ m, idx }))
+        .filter(({ m }) => !q || m.name.toLowerCase().includes(q) || (m.role || '').toLowerCase().includes(q));
+
+      document.getElementById('memberTableBody').innerHTML = filtered.length
+        ? filtered.map(({ m, idx }) => `
+          <tr>
+            <td class="py-2 font-medium">${m.name}</td>
+            <td>${m.role}</td>
+            <td><span class="px-2 py-0.5 rounded text-xs ${m.status === 'Aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">${m.status}</span></td>
+            <td class="no-print text-right whitespace-nowrap space-x-2 text-xs">
+              <button onclick="openMemberModal(${idx})" class="text-navy hover:underline">Edit</button>
+              <button onclick="deleteMember(${idx})" class="text-red-600 hover:underline">Padam</button>
+            </td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="4" class="py-3 text-slate-500">Tiada ahli sepadan atau belum direkodkan.</td></tr>';
+    }
+
+    // Carta Organisasi (Tambah, Edit, Padam)
     function openOrgModal(editIdx = null) {
       const unit = state.units[state.activeUnit];
       const existing = editIdx !== null ? unit.org[editIdx] : null;
       openModal(existing ? 'Kemaskini Carta Organisasi' : 'Tambah Jawatan Carta Organisasi', `
-        <input id="orgLevel" type="text" placeholder="Peringkat / Jawatan (cth: Ketua Unit)" class="w-full border rounded-lg px-3 py-2" value="${existing ? existing.level.replace(/"/g, '&quot;') : ''}" />
-        <input id="orgName" type="text" placeholder="Nama pegawai / penyandang" class="w-full border rounded-lg px-3 py-2" value="${existing ? existing.name.replace(/"/g, '&quot;') : ''}" />
+        <input id="orgLevel" type="text" placeholder="Peringkat / Jawatan (cth: Ketua Unit)" class="w-full border rounded-lg px-3 py-2" value="${escapeAttr(existing?.level || '')}" />
+        <input id="orgName" type="text" placeholder="Nama pegawai / penyandang" class="w-full border rounded-lg px-3 py-2" value="${escapeAttr(existing?.name || '')}" />
       `, () => {
         const level = document.getElementById('orgLevel').value.trim();
         const name = document.getElementById('orgName').value.trim();
@@ -529,26 +685,47 @@
     function deleteOrg(idx) {
       const unit = state.units[state.activeUnit];
       const removed = unit.org[idx];
+      if (!removed) return;
+      if (!confirm(`Padam jawatan "${removed.level}" daripada carta organisasi?`)) return;
       unit.org.splice(idx, 1);
-      addAudit(`Padam carta organisasi (${state.activeUnit.toUpperCase()}): ${removed?.level || ''}`);
+      addAudit(`Padam carta organisasi (${state.activeUnit.toUpperCase()}): ${removed.level}`);
       renderApp();
     }
 
-    function openCalendarModal() {
-      openModal('Tambah Program Takwim Tahunan', `
-        <input id="calMonth" type="text" placeholder="Bulan / Tarikh (cth: Ogos)" class="w-full border rounded-lg px-3 py-2" />
-        <input id="calTitle" type="text" placeholder="Nama program / aktiviti" class="w-full border rounded-lg px-3 py-2" />
+    // Takwim Tahunan (Tambah, Edit, Padam)
+    function openCalendarModal(editIdx = null) {
+      const unit = state.units[state.activeUnit];
+      const existing = editIdx !== null ? unit.calendar[editIdx] : null;
+      openModal(existing ? 'Kemaskini Program Takwim' : 'Tambah Program Takwim Tahunan', `
+        <input id="calMonth" type="text" placeholder="Bulan / Tarikh (cth: Ogos)" class="w-full border rounded-lg px-3 py-2" value="${escapeAttr(existing?.date || '')}" />
+        <input id="calTitle" type="text" placeholder="Nama program / aktiviti" class="w-full border rounded-lg px-3 py-2" value="${escapeAttr(existing?.title || '')}" />
       `, () => {
         const date = document.getElementById('calMonth').value.trim();
         const title = document.getElementById('calTitle').value.trim();
         if (!date || !title) return showToast('Sila lengkapkan bulan dan nama program.');
-        state.units[state.activeUnit].calendar.push({ date, title });
-        addAudit(`Tambah takwim ${state.activeUnit.toUpperCase()}: ${title}`);
+        if (existing) {
+          unit.calendar[editIdx] = { date, title };
+          addAudit(`Kemaskini takwim (${state.activeUnit.toUpperCase()}): ${title}`);
+        } else {
+          unit.calendar.push({ date, title });
+          addAudit(`Tambah takwim ${state.activeUnit.toUpperCase()}: ${title}`);
+        }
         closeModal();
         renderApp();
       });
     }
 
+    function deleteCalendar(idx) {
+      const unit = state.units[state.activeUnit];
+      const removed = unit.calendar[idx];
+      if (!removed) return;
+      if (!confirm(`Padam program "${removed.title}" daripada takwim?`)) return;
+      unit.calendar.splice(idx, 1);
+      addAudit(`Padam takwim (${state.activeUnit.toUpperCase()}): ${removed.title}`);
+      renderApp();
+    }
+
+    // OPR (Tambah & Padam rekod + cuba padam fail di Supabase)
     function openOprModal() {
       openModal('Muat Naik Gambar & OPR', `
         <input id="oprTitle" type="text" placeholder="Tajuk aktiviti OPR" class="w-full border rounded-lg px-3 py-2" />
@@ -576,6 +753,22 @@
       });
     }
 
+    async function deleteOpr(idx) {
+      const unit = state.units[state.activeUnit];
+      const item = unit.opr[idx];
+      if (!item) return;
+      if (!confirm(`Padam dokumentasi OPR "${item.title}"?`)) return;
+      try {
+        if (item.storagePath) await sipkDeleteStorageFile('dokumentasi-opr', item.storagePath);
+      } catch (err) {
+        showToast('Rekod dipadam; fail storage mungkin tiada/disekat: ' + (err.message || err));
+      }
+      unit.opr.splice(idx, 1);
+      addAudit(`Padam OPR (${state.activeUnit.toUpperCase()}): ${item.title}`);
+      renderApp();
+    }
+
+    // Dokumen (Muat naik, Muat turun, Padam rekod + cuba padam fail di Supabase)
     async function handleDocUpload(ev) {
       const file = ev.target.files?.[0];
       if (!file) return;
@@ -611,27 +804,51 @@
       }
     }
 
+    async function deleteDoc(idx) {
+      const unit = state.units[state.activeUnit];
+      const doc = unit.docs[idx];
+      if (!doc) return;
+      if (!confirm(`Padam fail "${doc.name}"?`)) return;
+      try {
+        if (doc.storagePath) await sipkDeleteStorageFile('kertas-kerja', doc.storagePath);
+      } catch (err) {
+        showToast('Rekod dipadam; fail storage mungkin tiada/disekat: ' + (err.message || err));
+      }
+      unit.docs.splice(idx, 1);
+      addAudit(`Padam fail (${state.activeUnit.toUpperCase()}): ${doc.name}`);
+      renderApp();
+    }
+
     function renderFinance(unit, user) {
-      const income = unit.finance.filter(f => f.type === 'income').reduce((s, f) => s + Number(f.amount || 0), 0);
-      const expense = unit.finance.filter(f => f.type === 'expense').reduce((s, f) => s + Number(f.amount || 0), 0);
+      const fType = document.getElementById('finFilterType')?.value || 'all';
+      const fMonth = document.getElementById('finFilterMonth')?.value || '';
+
+      const filtered = unit.finance.filter(f => {
+        if (fType !== 'all' && f.type !== fType) return false;
+        if (fMonth && !(f.date || '').startsWith(fMonth)) return false;
+        return true;
+      });
+
+      const income = filtered.filter(f => f.type === 'income').reduce((s, f) => s + Number(f.amount || 0), 0);
+      const expense = filtered.filter(f => f.type === 'expense').reduce((s, f) => s + Number(f.amount || 0), 0);
       const balance = income - expense;
 
       document.getElementById('kpiIncome').textContent = `RM ${income.toFixed(2)}`;
       document.getElementById('kpiExpense').textContent = `RM ${expense.toFixed(2)}`;
       document.getElementById('kpiBalance').textContent = `RM ${balance.toFixed(2)}`;
 
-      const canDelete = user && ['admin', 'kaunselor'].includes(user.role);
-      document.getElementById('financeTableBody').innerHTML = unit.finance.length
-        ? unit.finance.map(f => `
+      const canManage = user && ['admin', 'kaunselor'].includes(user.role);
+      document.getElementById('financeTableBody').innerHTML = filtered.length
+        ? filtered.map(f => `
           <tr>
             <td class="py-2 whitespace-nowrap">${f.date}</td>
             <td>${f.desc}</td>
             <td><span class="px-2 py-0.5 rounded text-xs ${f.type === 'income' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${f.type === 'income' ? 'Pendapatan' : 'Perbelanjaan'}</span></td>
             <td class="font-medium">${Number(f.amount).toFixed(2)}</td>
-            <td>${canDelete ? `<button onclick="deleteFinance('${f.id}')" class="text-xs text-red-600 hover:underline">Padam</button>` : ''}</td>
+            <td class="no-print text-right whitespace-nowrap space-x-2 text-xs">${canManage ? `<button onclick="openFinanceModal('${f.id}')" class="text-navy hover:underline">Edit</button><button onclick="deleteFinance('${f.id}')" class="text-red-600 hover:underline">Padam</button>` : ''}</td>
           </tr>
         `).join('')
-        : '<tr><td colspan="5" class="py-3 text-slate-500">Belum ada rekod kewangan.</td></tr>';
+        : '<tr><td colspan="5" class="py-3 text-slate-500">Tiada rekod kewangan sepadan atau belum direkodkan.</td></tr>';
 
       const ctx = document.getElementById('financeChart');
       if (financeChartInstance) financeChartInstance.destroy();
@@ -688,12 +905,7 @@
 
       const unit = state.units[state.activeUnit];
       renderFinance(unit, u);
-
-      document.getElementById('memberTableBody').innerHTML = unit.members.length
-        ? unit.members.map(m =>
-          `<tr><td class="py-2 font-medium">${m.name}</td><td>${m.role}</td><td><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">${m.status}</span></td></tr>`
-        ).join('')
-        : '<tr><td colspan="3" class="py-3 text-slate-500">Belum ada ahli aktif direkodkan.</td></tr>';
+      renderMembersOnly();
 
       document.getElementById('orgChartBox').innerHTML = unit.org.length
         ? unit.org.map((o, i) => `
@@ -702,7 +914,7 @@
               <div class="text-xs text-slate-500 font-semibold">${o.level}</div>
               <div class="font-medium text-slate-800">${o.name}</div>
             </div>
-            <div class="flex items-center gap-2 shrink-0 text-xs">
+            <div class="no-print flex items-center gap-2 shrink-0 text-xs">
               <button onclick="openOrgModal(${i})" class="text-navy hover:underline">Edit</button>
               <button onclick="deleteOrg(${i})" class="text-red-600 hover:underline">Padam</button>
             </div>
@@ -711,18 +923,52 @@
         : '<p class="text-sm text-slate-500">Belum ada carta organisasi.</p>';
 
       document.getElementById('calendarList').innerHTML = unit.calendar.length
-        ? unit.calendar.map(c =>
-          `<div class="border rounded-lg p-3"><div class="text-xs font-bold text-gold">${c.date}</div><div class="font-medium mt-1">${c.title}</div></div>`
-        ).join('')
+        ? unit.calendar.map((c, i) => `
+          <div class="border rounded-lg p-3 flex items-start justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold text-gold">${c.date}</div>
+              <div class="font-medium mt-1">${c.title}</div>
+            </div>
+            <div class="no-print flex items-center gap-2 shrink-0 text-xs">
+              <button onclick="openCalendarModal(${i})" class="text-navy hover:underline">Edit</button>
+              <button onclick="deleteCalendar(${i})" class="text-red-600 hover:underline">Padam</button>
+            </div>
+          </div>
+        `).join('')
         : '<p class="text-sm text-slate-500">Belum ada program takwim tahunan.</p>';
 
-      document.getElementById('oprGrid').innerHTML = unit.opr.length ? unit.opr.map(o =>
-        `<div class="border rounded-lg overflow-hidden"><img src="${o.dataUrl || ''}" class="w-full h-40 object-cover" alt="${o.title}" /><div class="p-3"><div class="font-bold text-sm">${o.title}</div><div class="text-xs text-slate-500">${o.date}</div><p class="text-xs text-slate-600 mt-1">${o.summary}</p></div></div>`
-      ).join('') : '<p class="text-sm text-slate-500">Belum ada dokumentasi OPR dimuat naik.</p>';
+      document.getElementById('oprGrid').innerHTML = unit.opr.length ? unit.opr.map((o, i) => `
+        <div class="border rounded-lg overflow-hidden flex flex-col">
+          <img src="${o.dataUrl || ''}" class="w-full h-40 object-cover" alt="${escapeAttr(o.title)}" />
+          <div class="p-3 flex-1 flex flex-col justify-between gap-2">
+            <div>
+              <div class="font-bold text-sm">${o.title}</div>
+              <div class="text-xs text-slate-500">${o.date}</div>
+              <p class="text-xs text-slate-600 mt-1">${o.summary}</p>
+            </div>
+            <div class="no-print flex justify-end">
+              <button onclick="deleteOpr(${i})" class="text-xs text-red-600 hover:underline">Padam</button>
+            </div>
+          </div>
+        </div>
+      `).join('') : '<p class="text-sm text-slate-500">Belum ada dokumentasi OPR dimuat naik.</p>';
 
-      document.getElementById('docTableBody').innerHTML = unit.docs.length ? unit.docs.map((d, i) =>
-        `<tr><td class="py-2">${d.type}</td><td class="font-medium">${d.name}</td><td>${(d.size / 1024).toFixed(1)} KB</td><td><button onclick="downloadDoc(${i})" class="text-xs bg-slate-900 text-white px-2.5 py-1 rounded">Muat Turun</button></td></tr>`
-      ).join('') : '<tr><td colspan="4" class="py-3 text-slate-500">Belum ada kertas cadangan atau minit mesyuarat.</td></tr>';
+      const docFilter = document.getElementById('docFilterType')?.value || 'all';
+      const docsWithIdx = unit.docs
+        .map((d, i) => ({ d, i }))
+        .filter(({ d }) => docFilter === 'all' || d.type === docFilter);
+
+      document.getElementById('docTableBody').innerHTML = docsWithIdx.length ? docsWithIdx.map(({ d, i }) => `
+        <tr>
+          <td class="py-2">${d.type}</td>
+          <td class="font-medium">${d.name}</td>
+          <td>${(d.size / 1024).toFixed(1)} KB</td>
+          <td class="no-print text-right whitespace-nowrap space-x-2">
+            <button onclick="downloadDoc(${i})" class="text-xs bg-slate-900 text-white px-2.5 py-1 rounded">Muat Turun</button>
+            <button onclick="deleteDoc(${i})" class="text-xs text-red-600 hover:underline">Padam</button>
+          </td>
+        </tr>
+      `).join('') : '<tr><td colspan="4" class="py-3 text-slate-500">Tiada kertas cadangan atau minit mesyuarat sepadan.</td></tr>';
 
       lucide.createIcons();
     }
