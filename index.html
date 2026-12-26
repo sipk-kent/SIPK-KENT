@@ -79,8 +79,8 @@
     .border-gold { border-color: var(--gold); }
 
     .top-nav-btn {
-      padding: 0.75rem 1.05rem;
-      font-size: 0.76rem;
+      padding: 0.75rem 1.15rem;
+      font-size: 0.78rem;
       font-weight: 700;
       letter-spacing: 0.04em;
       text-transform: uppercase;
@@ -99,9 +99,13 @@
     }
     .main-hub-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      background: #e5e7eb;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      background: #cbd5e1;
       border: 1px solid #cbd5e1;
+      gap: 1px;
+    }
+    @media (max-width: 1200px) {
+      .main-hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 1024px) {
       .portal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -122,21 +126,22 @@
     .portal-tile:hover { background: #ffffff; }
     .hub-tile {
       background: #f8fafc;
-      border-right: 1px solid #cbd5e1;
-      border-bottom: 1px solid #cbd5e1;
-      padding: 1.75rem 1.85rem;
-      min-height: 205px;
+      padding: 1.25rem 1.3rem;
+      min-height: 215px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       text-align: left;
       width: 100%;
-      transition: background 0.15s ease, transform 0.15s ease;
+      transition: background 0.15s ease, box-shadow 0.15s ease;
     }
-    .hub-tile:hover:not(:disabled) { background: #ffffff; }
+    .hub-tile:hover:not(:disabled) {
+      background: #ffffff;
+      box-shadow: inset 0 3px 0 var(--portal-title);
+    }
     .portal-icon {
-      width: 56px;
-      height: 56px;
+      width: 48px;
+      height: 48px;
       border-radius: 9999px;
       display: flex;
       align-items: center;
@@ -197,18 +202,14 @@
 
   <!-- APLIKASI UTAMA -->
   <div id="appView" class="hidden min-h-screen flex flex-col">
-    <!-- TOPBAR NAVIGASI -->
+    <!-- TOPBAR NAVIGASI (RINGKAS: MENU UTAMA SAHAJA) -->
     <header class="bg-topbar text-white sticky top-0 z-30 shadow no-print">
-      <div class="max-w-[1440px] mx-auto px-3 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center overflow-x-auto">
+      <div class="max-w-[1440px] mx-auto px-3 flex items-center justify-between gap-2">
+        <div class="flex items-center">
           <button type="button" id="topMenuBtn" onclick="switchViewMode('main')" class="top-nav-btn active">MENU UTAMA</button>
-          <button type="button" id="topUnitAkrab" data-unit="akrab" class="top-nav-btn">DASHBOARD AKRAB</button>
-          <button type="button" id="topUnitUpsk" data-unit="upsk" class="top-nav-btn">DASHBOARD UPSK</button>
-          <button type="button" id="topUnitPrsd" data-unit="prsd" class="top-nav-btn">DASHBOARD PRSD</button>
-          <button type="button" id="topAccountsBtn" data-unit="accounts" class="top-nav-btn">PENTADBIRAN SISTEM</button>
         </div>
         <div class="flex items-center gap-3 py-2 pr-1 text-xs">
-          <span id="userBadge" class="text-slate-200 hidden sm:inline"></span>
+          <span id="userBadge" class="text-slate-200 hidden sm:inline font-medium"></span>
           <button type="button" id="logoutBtn" class="px-3 py-1.5 rounded bg-red-600/90 hover:bg-red-600 font-semibold transition">
             Log Keluar
           </button>
@@ -216,7 +217,7 @@
       </div>
     </header>
 
-    <main class="flex-1 max-w-[1440px] w-full mx-auto p-4 md:p-6 space-y-5">
+    <main class="flex-1 max-w-[1440px] w-full mx-auto p-4 md:p-5 space-y-4">
       <!-- BAR RINGKAS UNIT & ALAT -->
       <div class="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-300 px-4 py-3 no-print">
         <div>
@@ -235,9 +236,10 @@
         </div>
       </div>
 
-      <!-- 0. MENU UTAMA (4 DASHBOARD TERUS) -->
-      <section id="mainHubSection">
+      <!-- 0. MENU UTAMA (4 DASHBOARD TERUS + RINGKASAN PADAT) -->
+      <section id="mainHubSection" class="space-y-3">
         <div id="mainHubGrid" class="main-hub-grid"></div>
+        <div id="mainHubStrip" class="bg-white border border-slate-300 px-4 py-3 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-600"></div>
       </section>
 
       <!-- 1. GRID 3 KOLOM UNIT -->
@@ -532,6 +534,13 @@
     }
     function isMemberPaid(member, unitKey, period) { return Boolean((member.fees || {})[period]); }
 
+    function unitBalance(unitKey) {
+      const rows = state.units[unitKey]?.finance || [];
+      const inc = rows.filter(f => f.type === 'income').reduce((s, f) => s + Number(f.amount || 0), 0);
+      const exp = rows.filter(f => f.type === 'expense').reduce((s, f) => s + Number(f.amount || 0), 0);
+      return inc - exp;
+    }
+
     function openUnitDashboard(unitKey) {
       const u = currentUser();
       if (!canAccessUnit(u, unitKey)) {
@@ -563,8 +572,13 @@
         {
           key: 'upsk',
           title: 'DASHBOARD UPSK',
-          desc: 'Unit Psikologi & Kaunseling • Yuran Bulanan',
-          meta: `${state.units.upsk.members.length} Ahli • ${state.units.upsk.opr.length} OPR`,
+          desc: 'Unit Psikologi & Kaunseling',
+          badge: 'Yuran Bulanan',
+          stats: [
+            ['Ahli', state.units.upsk.members.length],
+            ['OPR', state.units.upsk.opr.length],
+            ['Baki', `RM ${unitBalance('upsk').toFixed(0)}`]
+          ],
           icon: 'heart-handshake',
           bg: 'bg-sky-100 text-sky-900',
           allowed: canAccessUnit(user, 'upsk'),
@@ -573,8 +587,13 @@
         {
           key: 'akrab',
           title: 'DASHBOARD AKRAB',
-          desc: 'Rakan Pembimbing Perkhidmatan Awam • Yuran Tahunan',
-          meta: `${state.units.akrab.members.length} Ahli • ${state.units.akrab.opr.length} OPR`,
+          desc: 'Rakan Pembimbing Perkhidmatan Awam',
+          badge: 'Yuran Tahunan',
+          stats: [
+            ['Ahli', state.units.akrab.members.length],
+            ['OPR', state.units.akrab.opr.length],
+            ['Baki', `RM ${unitBalance('akrab').toFixed(0)}`]
+          ],
           icon: 'users',
           bg: 'bg-emerald-100 text-emerald-900',
           allowed: canAccessUnit(user, 'akrab'),
@@ -583,8 +602,13 @@
         {
           key: 'prsd',
           title: 'DASHBOARD PRSD',
-          desc: 'Pembimbing Rakan Siswa Pendidik • Yuran Bulanan',
-          meta: `${state.units.prsd.members.length} Ahli • ${state.units.prsd.opr.length} OPR`,
+          desc: 'Pembimbing Rakan Siswa Pendidik',
+          badge: 'Yuran Bulanan',
+          stats: [
+            ['Ahli', state.units.prsd.members.length],
+            ['OPR', state.units.prsd.opr.length],
+            ['Baki', `RM ${unitBalance('prsd').toFixed(0)}`]
+          ],
           icon: 'graduation-cap',
           bg: 'bg-indigo-100 text-indigo-900',
           allowed: canAccessUnit(user, 'prsd'),
@@ -593,8 +617,13 @@
         {
           key: 'accounts',
           title: 'PENTADBIRAN SISTEM',
-          desc: 'Akaun, Tukar Kata Laluan & Log Audit Keselamatan',
-          meta: `${state.audit.length} Rekod Audit`,
+          desc: 'Akaun, Kata Laluan & Audit',
+          badge: 'Keselamatan',
+          stats: [
+            ['Audit', state.audit.length],
+            ['Peranan', user.role.toUpperCase()],
+            ['Akaun', state.users.length]
+          ],
           icon: 'shield-check',
           bg: 'bg-amber-100 text-amber-900',
           allowed: true,
@@ -604,21 +633,50 @@
 
       document.getElementById('mainHubGrid').innerHTML = cards.map(c => `
         <button type="button" ${c.allowed ? `onclick="${c.onClick}"` : 'disabled'} class="hub-tile ${c.allowed ? 'cursor-pointer' : 'opacity-45 cursor-not-allowed'}">
-          <div class="flex items-start justify-between gap-4">
+          <div class="flex items-start justify-between gap-2">
             <div>
-              <div class="text-lg font-extrabold uppercase tracking-wide text-portal">${c.title}</div>
-              <p class="text-sm text-slate-600 mt-1">${c.desc}</p>
+              <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-200/80 text-slate-700">${c.badge}</span>
+              <div class="text-base font-extrabold uppercase tracking-wide text-portal mt-1.5">${c.title}</div>
+              <p class="text-xs text-slate-600 mt-0.5">${c.desc}</p>
             </div>
             <div class="portal-icon ${c.bg}">
-              <i data-lucide="${c.icon}" class="w-7 h-7"></i>
+              <i data-lucide="${c.icon}" class="w-6 h-6"></i>
             </div>
           </div>
-          <div class="mt-6 flex items-center justify-between text-xs font-semibold">
-            <span class="text-slate-500">${c.meta}</span>
+
+          <div class="grid grid-cols-3 gap-1.5 mt-4 pt-3 border-t border-slate-200 text-center">
+            ${c.stats.map(([lbl, val]) => `
+              <div class="bg-white border border-slate-200/80 rounded px-1.5 py-1.5">
+                <div class="text-[10px] text-slate-500">${lbl}</div>
+                <div class="text-xs font-bold text-slate-800 truncate">${val}</div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="mt-3 flex items-center justify-between text-xs font-semibold">
+            <span class="text-slate-400">IPG Kampus Kent</span>
             <span class="${c.allowed ? 'text-blue-700' : 'text-slate-400'}">${c.allowed ? 'Buka Dashboard →' : 'Akses Terhad'}</span>
           </div>
         </button>
       `).join('');
+
+      const totalMembers = ['upsk', 'akrab', 'prsd'].reduce((s, k) => s + state.units[k].members.length, 0);
+      const totalOpr = ['upsk', 'akrab', 'prsd'].reduce((s, k) => s + state.units[k].opr.length, 0);
+      const totalDocs = ['upsk', 'akrab', 'prsd'].reduce((s, k) => s + state.units[k].docs.length, 0);
+      document.getElementById('mainHubStrip').innerHTML = `
+        <div class="flex items-center justify-between md:border-r md:border-slate-200 md:pr-3">
+          <span>Jumlah Ahli Keseluruhan (3 Unit)</span>
+          <strong class="text-portal">${totalMembers} Ahli</strong>
+        </div>
+        <div class="flex items-center justify-between md:border-r md:border-slate-200 md:pr-3">
+          <span>Dokumentasi OPR & Fail Rasmi</span>
+          <strong class="text-portal">${totalOpr} OPR • ${totalDocs} Fail</strong>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>Log Audit Aktif</span>
+          <strong class="text-portal">${state.audit.length} Rekod</strong>
+        </div>
+      `;
     }
 
     function renderPortalGrid(unitKey, unit) {
@@ -814,14 +872,6 @@
       state.sessionUserId = null;
       saveState();
       renderApp();
-    });
-
-    document.querySelectorAll('[data-unit]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const target = btn.dataset.unit;
-        if (target === 'accounts') { viewMode = 'accounts'; renderApp(); return; }
-        openUnitDashboard(target);
-      });
     });
 
     document.getElementById('changeCredForm').addEventListener('submit', (e) => {
@@ -1084,12 +1134,6 @@
       document.getElementById('auditSummary').textContent = `Audit: ${state.audit.length}`;
 
       document.getElementById('topMenuBtn').classList.toggle('active', viewMode === 'main');
-      document.getElementById('topAccountsBtn').classList.toggle('active', viewMode === 'accounts');
-      ['akrab', 'upsk', 'prsd'].forEach(k => {
-        const el = document.getElementById('topUnit' + k[0].toUpperCase() + k.slice(1));
-        el.classList.toggle('active', (viewMode === 'grid' || viewMode === 'detail') && state.activeUnit === k);
-        el.classList.toggle('opacity-40', !canAccessUnit(u, k));
-      });
 
       document.getElementById('mainHubSection').classList.toggle('hidden', viewMode !== 'main');
       document.getElementById('portalGridSection').classList.toggle('hidden', viewMode !== 'grid');
