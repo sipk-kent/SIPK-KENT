@@ -242,6 +242,12 @@
           <p id="unitSubtitle" class="text-xs text-slate-600">Pilih dashboard unit atau pentadbiran sistem</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="backToUnitGridBtn" onclick="switchViewMode('grid')" class="hidden text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">
+            ← Dashboard Unit
+          </button>
+          <button type="button" id="showAllModulesBtn" onclick="switchViewMode('detail', 'all')" class="hidden text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">
+            Semua Modul Unit
+          </button>
           <button type="button" id="backToGridBtn" onclick="switchViewMode('main')" class="hidden text-xs bg-navy text-white px-3 py-1.5 rounded font-medium">
             ← Kembali ke Menu Utama
           </button>
@@ -264,7 +270,7 @@
         <div id="portalGrid" class="portal-grid"></div>
       </section>
 
-      <!-- 2. PANEL KERJA -->
+      <!-- 2. PANEL KERJA (PAPARAN KHUSUS MENGIKUT MODUL YANG DIPILIH) -->
       <div id="unitDetailPanels" class="hidden space-y-6">
         <!-- AHLI AKTIF & STATUS YURAN -->
         <section id="sec-members" class="bg-white border border-slate-300 p-5 space-y-4">
@@ -362,7 +368,7 @@
         </section>
 
         <!-- CARTA ORGANISASI & TAKWIM -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div id="sec-org-cal-wrap" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <section id="sec-org" class="bg-white border border-slate-300 p-5 space-y-3">
             <div class="flex items-center justify-between">
               <h3 class="font-bold text-portal uppercase">Carta Organisasi</h3>
@@ -453,6 +459,7 @@
     const STORAGE_KEY = 'sipk_kent_state_v6';
     let financeChartInstance = null;
     let viewMode = 'main'; // 'main' | 'grid' | 'detail' | 'accounts'
+    let activeDetailSection = 'all'; // 'all' | 'sec-members' | 'sec-finance' | 'sec-org' | 'sec-calendar' | 'sec-opr' | 'sec-docs'
 
     const DEFAULT_USERS = [
       { id: 'u1', username: 'admin_kent', passwordHash: 'Kent@2026', name: 'HARRY JADE VICTOR', role: 'admin' },
@@ -551,6 +558,27 @@
     }
     function isMemberPaid(member, unitKey, period) { return Boolean((member.fees || {})[period]); }
 
+    function applyDetailSectionVisibility() {
+      const showAll = activeDetailSection === 'all';
+      const sections = ['sec-members', 'sec-finance', 'sec-org', 'sec-calendar', 'sec-opr', 'sec-docs'];
+      sections.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle('hidden', !showAll && activeDetailSection !== id);
+      });
+      const wrap = document.getElementById('sec-org-cal-wrap');
+      if (wrap) {
+        const showOrg = showAll || activeDetailSection === 'sec-org';
+        const showCal = showAll || activeDetailSection === 'sec-calendar';
+        wrap.classList.toggle('hidden', !showOrg && !showCal);
+        wrap.classList.toggle('lg:grid-cols-2', showOrg && showCal);
+        wrap.classList.toggle('lg:grid-cols-1', !(showOrg && showCal));
+      }
+      if (activeDetailSection === 'sec-finance' || showAll) {
+        renderFinanceOnly();
+      }
+    }
+
     function openUnitDashboard(unitKey) {
       const u = currentUser();
       if (!canAccessUnit(u, unitKey)) {
@@ -559,6 +587,7 @@
       }
       state.activeUnit = unitKey;
       viewMode = 'grid';
+      activeDetailSection = 'all';
       const periodEl = document.getElementById('feePeriodInput');
       if (periodEl) periodEl.value = defaultFeePeriod(unitKey);
       saveState();
@@ -578,10 +607,11 @@
         const sel = document.getElementById('feeStatusFilter');
         if (sel) sel.value = feeFilter;
       }
+      activeDetailSection = sectionId || 'all';
       viewMode = 'detail';
       saveState();
       renderApp();
-      setTimeout(() => document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function switchViewMode(mode, sectionId = null, feeFilter = null) {
@@ -590,9 +620,12 @@
         const sel = document.getElementById('feeStatusFilter');
         if (sel) sel.value = feeFilter;
       }
+      if (mode === 'detail') {
+        activeDetailSection = sectionId || 'all';
+      }
       renderApp();
-      if (sectionId && mode === 'detail') {
-        setTimeout(() => document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40);
+      if (mode === 'detail') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     }
 
@@ -1170,6 +1203,8 @@
       document.getElementById('portalGridSection').classList.toggle('hidden', viewMode !== 'grid');
       document.getElementById('unitDetailPanels').classList.toggle('hidden', viewMode !== 'detail');
       document.getElementById('accountsContent').classList.toggle('hidden', viewMode !== 'accounts');
+      document.getElementById('backToUnitGridBtn').classList.toggle('hidden', viewMode !== 'detail');
+      document.getElementById('showAllModulesBtn').classList.toggle('hidden', viewMode !== 'detail');
       document.getElementById('backToGridBtn').classList.toggle('hidden', viewMode === 'main');
 
       if (viewMode === 'main') {
@@ -1194,8 +1229,19 @@
         upsk: ['Dashboard UPsK', 'Yuran Bulanan • Unit Psikologi & Kaunseling IPG Kampus Kent'],
         prsd: ['Dashboard PRSD', 'Yuran Bulanan • Pembimbing Rakan Siswa Pendidik IPG Kampus Kent']
       };
+      const sectionLabels = {
+        'sec-members': 'Keahlian & Yuran',
+        'sec-finance': 'Kewangan & Perbelanjaan',
+        'sec-org': 'Carta Organisasi',
+        'sec-calendar': 'Takwim Tahunan',
+        'sec-opr': 'Dokumentasi OPR',
+        'sec-docs': 'Kertas Cadangan & Minit Mesyuarat',
+        all: 'Semua Modul Unit'
+      };
       const [t, s] = titles[state.activeUnit];
-      document.getElementById('unitTitle').textContent = t;
+      document.getElementById('unitTitle').textContent = viewMode === 'detail'
+        ? `${t} — ${sectionLabels[activeDetailSection] || ''}`
+        : t;
       document.getElementById('unitSubtitle').textContent = s;
 
       const unit = state.units[state.activeUnit];
@@ -1215,6 +1261,10 @@
       document.getElementById('oprGrid').innerHTML = unit.opr.length
         ? unit.opr.map((o, i) => `<div class="border overflow-hidden flex flex-col"><img src="${o.dataUrl || ''}" class="w-full h-40 object-cover" alt="${escapeAttr(o.title)}" /><div class="p-3 flex-1 flex flex-col justify-between gap-2"><div><div class="font-bold text-sm">${o.title}</div><div class="text-xs text-slate-500">${o.date}</div><p class="text-xs text-slate-600 mt-1">${o.summary}</p></div><div class="no-print flex justify-end"><button onclick="deleteOpr(${i})" class="text-xs text-red-600 hover:underline">Padam</button></div></div></div>`).join('')
         : '<p class="text-sm text-slate-500">Belum ada dokumentasi OPR dimuat naik.</p>';
+
+      if (viewMode === 'detail') {
+        applyDetailSectionVisibility();
+      }
 
       lucide.createIcons();
     }
