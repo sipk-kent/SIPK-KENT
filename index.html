@@ -202,20 +202,51 @@
           </div>
         </section>
 
-        <!-- 2. Ahli Aktif & Carta Organisasi -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <section class="bg-white rounded-xl border p-5 space-y-3">
+        <!-- 2. Ahli Aktif, Status Yuran & Carta Organisasi -->
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <section class="xl:col-span-2 bg-white rounded-xl border p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="font-bold text-slate-900">Senarai Ahli Aktif</h3>
-              <div class="flex items-center gap-2 no-print">
-                <input id="memberSearch" type="text" oninput="renderMembersOnly()" placeholder="Cari nama / jawatan..." class="text-xs border rounded-lg px-2.5 py-1.5 w-40" />
+              <div>
+                <h3 class="font-bold text-slate-900">Senarai Ahli Aktif & Status Yuran</h3>
+                <p id="feeCycleLabel" class="text-xs text-slate-500">Kitaran Yuran: Tahunan</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 no-print">
+                <input id="feePeriodInput" onchange="renderMembersOnly()" class="text-xs border rounded-lg px-2.5 py-1.5 w-28" />
+                <select id="feeStatusFilter" onchange="renderMembersOnly()" class="text-xs border rounded-lg px-2 py-1.5">
+                  <option value="all">Semua Yuran</option>
+                  <option value="paid">Sudah Bayar</option>
+                  <option value="unpaid">Belum Bayar</option>
+                </select>
+                <input id="memberSearch" type="text" oninput="renderMembersOnly()" placeholder="Cari nama / jawatan..." class="text-xs border rounded-lg px-2.5 py-1.5 w-36" />
                 <button onclick="openMemberModal()" class="text-xs bg-navy text-white px-3 py-1.5 rounded-lg">+ Tambah Ahli</button>
               </div>
             </div>
+
+            <div class="grid grid-cols-3 gap-3 text-center">
+              <div class="border rounded-lg p-2.5 bg-slate-50">
+                <div class="text-[11px] text-slate-500">Jumlah Ahli</div>
+                <div id="feeTotalCount" class="text-base font-bold text-slate-900">0</div>
+              </div>
+              <div class="border rounded-lg p-2.5 bg-emerald-50/70">
+                <div class="text-[11px] text-emerald-700">Sudah Bayar</div>
+                <div id="feePaidCount" class="text-base font-bold text-emerald-700">0</div>
+              </div>
+              <div class="border rounded-lg p-2.5 bg-rose-50/70">
+                <div class="text-[11px] text-rose-700">Belum Bayar</div>
+                <div id="feeUnpaidCount" class="text-base font-bold text-rose-700">0</div>
+              </div>
+            </div>
+
             <div class="overflow-x-auto">
               <table class="w-full text-sm text-left">
                 <thead class="border-b text-slate-500">
-                  <tr><th class="py-2">Nama</th><th>Jawatan / Peranan</th><th>Status</th><th class="no-print text-right">Tindakan</th></tr>
+                  <tr>
+                    <th class="py-2">Nama</th>
+                    <th>Jawatan</th>
+                    <th>Status Ahli</th>
+                    <th>Yuran</th>
+                    <th class="no-print text-right">Tindakan</th>
+                  </tr>
                 </thead>
                 <tbody id="memberTableBody" class="divide-y"></tbody>
               </table>
@@ -310,7 +341,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'sipk_kent_state_v5';
+    const STORAGE_KEY = 'sipk_kent_state_v6';
     let financeChartInstance = null;
 
     const DEFAULT_USERS = [
@@ -345,7 +376,7 @@
     let state = loadState();
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('sipk_kent_state_v5');
         if (!raw) return structuredClone(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
         return {
@@ -393,6 +424,42 @@
       return user.role === unitKey;
     }
 
+    // Yuran: AKRAB = tahunan (YYYY), PRSD & UPsK = bulanan (YYYY-MM)
+    function isYearlyFeeUnit(unitKey) {
+      return unitKey === 'akrab';
+    }
+    function defaultFeePeriod(unitKey) {
+      const now = new Date();
+      const yyyy = String(now.getFullYear());
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      return isYearlyFeeUnit(unitKey) ? yyyy : `${yyyy}-${mm}`;
+    }
+    function syncFeePeriodInput() {
+      const el = document.getElementById('feePeriodInput');
+      if (!el) return;
+      const yearly = isYearlyFeeUnit(state.activeUnit);
+      const nextType = yearly ? 'number' : 'month';
+      if (el.type !== nextType) el.type = nextType;
+      if (yearly) {
+        el.min = '2020';
+        el.max = '2099';
+        el.placeholder = 'Tahun (YYYY)';
+        if (!/^\d{4}$/.test(el.value)) el.value = defaultFeePeriod(state.activeUnit);
+      } else {
+        el.removeAttribute('min');
+        el.removeAttribute('max');
+        el.placeholder = 'Bulan (YYYY-MM)';
+        if (!/^\d{4}-\d{2}$/.test(el.value)) el.value = defaultFeePeriod(state.activeUnit);
+      }
+      document.getElementById('feeCycleLabel').textContent = yearly
+        ? `Kitaran Yuran: Tahunan (${el.value})`
+        : `Kitaran Yuran: Bulanan (${el.value})`;
+    }
+    function isMemberPaid(member, unitKey, period) {
+      const fees = member.fees || {};
+      return Boolean(fees[period]);
+    }
+
     function downloadBlob(blob, filename) {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -419,17 +486,21 @@
 
     function exportMembersCsv() {
       const unitKey = state.activeUnit;
+      const period = document.getElementById('feePeriodInput')?.value || defaultFeePeriod(unitKey);
       const rows = state.units[unitKey]?.members || [];
       const lines = [
-        'Nama,Jawatan / Peranan,Status',
+        'Nama,Jawatan / Peranan,Status Ahli,Kitaran Yuran,Tempoh,Status Yuran',
         ...rows.map(m => [
           `"${String(m.name || '').replace(/"/g, '""')}"`,
           `"${String(m.role || '').replace(/"/g, '""')}"`,
-          m.status || 'Aktif'
+          m.status || 'Aktif',
+          isYearlyFeeUnit(unitKey) ? 'Tahunan' : 'Bulanan',
+          period,
+          isMemberPaid(m, unitKey, period) ? 'Sudah Bayar' : 'Belum Bayar'
         ].join(','))
       ];
-      downloadBlob(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), `SIPK-KENT_${unitKey}_ahli.csv`);
-      addAudit(`Eksport CSV ahli (${unitKey.toUpperCase()})`);
+      downloadBlob(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), `SIPK-KENT_${unitKey}_ahli_yuran.csv`);
+      addAudit(`Eksport CSV ahli & yuran (${unitKey.toUpperCase()}, ${period})`);
     }
 
     function exportUnitJson() {
@@ -504,6 +575,8 @@
           return;
         }
         state.activeUnit = target;
+        const periodEl = document.getElementById('feePeriodInput');
+        if (periodEl && target !== 'accounts') periodEl.value = defaultFeePeriod(target);
         saveState();
         renderApp();
       });
@@ -596,35 +669,74 @@
       renderApp();
     }
 
-    // Ahli Aktif (Tambah, Edit, Padam)
+    // Ahli Aktif & Yuran (Tambah, Edit, Toggle Bayaran, Padam)
     function openMemberModal(editIdx = null) {
-      const unit = state.units[state.activeUnit];
+      const unitKey = state.activeUnit;
+      const unit = state.units[unitKey];
       const existing = editIdx !== null ? unit.members[editIdx] : null;
-      openModal(existing ? 'Kemaskini Ahli Aktif' : 'Tambah Ahli Aktif', `
+      const period = document.getElementById('feePeriodInput')?.value || defaultFeePeriod(unitKey);
+      const isPaid = existing ? isMemberPaid(existing, unitKey, period) : false;
+
+      openModal(existing ? 'Kemaskini Ahli & Yuran' : 'Tambah Ahli Aktif', `
         <input id="memName" type="text" placeholder="Nama penuh ahli" class="w-full border rounded-lg px-3 py-2" value="${escapeAttr(existing?.name || '')}" />
         <input id="memRole" type="text" placeholder="Jawatan / Peranan" class="w-full border rounded-lg px-3 py-2" value="${escapeAttr(existing?.role || 'Ahli Aktif')}" />
         <select id="memStatus" class="w-full border rounded-lg px-3 py-2">
           <option value="Aktif" ${(existing?.status || 'Aktif') === 'Aktif' ? 'selected' : ''}>Aktif</option>
           <option value="Tidak Aktif" ${existing?.status === 'Tidak Aktif' ? 'selected' : ''}>Tidak Aktif</option>
         </select>
+        <div class="border rounded-lg p-3 bg-slate-50 space-y-2">
+          <div class="text-xs font-semibold text-slate-700">Yuran (${isYearlyFeeUnit(unitKey) ? 'Tahunan' : 'Bulanan'}) — ${escapeAttr(period)}</div>
+          <select id="memFeePaid" class="w-full border rounded-lg px-3 py-2 bg-white">
+            <option value="paid" ${isPaid ? 'selected' : ''}>Sudah Bayar</option>
+            <option value="unpaid" ${!isPaid ? 'selected' : ''}>Belum Bayar</option>
+          </select>
+        </div>
       `, () => {
         const name = document.getElementById('memName').value.trim();
         if (!name) return showToast('Sila masukkan nama ahli.');
+        const fees = { ...(existing?.fees || {}) };
+        const paidNow = document.getElementById('memFeePaid').value === 'paid';
+        if (paidNow) {
+          fees[period] = { paidAt: new Date().toLocaleDateString('ms-MY') };
+        } else {
+          delete fees[period];
+        }
         const entry = {
           name,
           role: document.getElementById('memRole').value.trim() || 'Ahli Aktif',
-          status: document.getElementById('memStatus').value
+          status: document.getElementById('memStatus').value,
+          fees
         };
         if (existing) {
           unit.members[editIdx] = entry;
-          addAudit(`Kemaskini ahli ${name} (${state.activeUnit.toUpperCase()})`);
+          addAudit(`Kemaskini ahli & yuran ${name} (${unitKey.toUpperCase()}, ${period})`);
         } else {
           unit.members.push(entry);
-          addAudit(`Tambah ahli ${name} ke ${state.activeUnit.toUpperCase()}`);
+          addAudit(`Tambah ahli ${name} ke ${unitKey.toUpperCase()}`);
         }
         closeModal();
         renderApp();
       });
+    }
+
+    function toggleMemberFee(idx) {
+      const unitKey = state.activeUnit;
+      const unit = state.units[unitKey];
+      const m = unit.members[idx];
+      if (!m) return;
+      const period = document.getElementById('feePeriodInput')?.value || defaultFeePeriod(unitKey);
+      m.fees = { ...(m.fees || {}) };
+      if (m.fees[period]) {
+        delete m.fees[period];
+        addAudit(`Tandakan yuran BELUM BAYAR: ${m.name} (${unitKey.toUpperCase()}, ${period})`);
+        showToast(`Yuran ${period} ditandakan Belum Bayar.`);
+      } else {
+        m.fees[period] = { paidAt: new Date().toLocaleDateString('ms-MY') };
+        addAudit(`Tandakan yuran SUDAH BAYAR: ${m.name} (${unitKey.toUpperCase()}, ${period})`);
+        showToast(`Yuran ${period} ditandakan Sudah Bayar.`);
+      }
+      saveState();
+      renderMembersOnly();
     }
 
     function deleteMember(idx) {
@@ -638,25 +750,49 @@
     }
 
     function renderMembersOnly() {
-      const unit = state.units[state.activeUnit];
+      syncFeePeriodInput();
+      const unitKey = state.activeUnit;
+      const unit = state.units[unitKey];
+      const period = document.getElementById('feePeriodInput')?.value || defaultFeePeriod(unitKey);
+      const feeFilter = document.getElementById('feeStatusFilter')?.value || 'all';
       const q = (document.getElementById('memberSearch')?.value || '').trim().toLowerCase();
+
+      const total = unit.members.length;
+      const paidCount = unit.members.filter(m => isMemberPaid(m, unitKey, period)).length;
+      const unpaidCount = total - paidCount;
+
+      document.getElementById('feeTotalCount').textContent = String(total);
+      document.getElementById('feePaidCount').textContent = String(paidCount);
+      document.getElementById('feeUnpaidCount').textContent = String(unpaidCount);
+
       const filtered = unit.members
-        .map((m, idx) => ({ m, idx }))
-        .filter(({ m }) => !q || m.name.toLowerCase().includes(q) || (m.role || '').toLowerCase().includes(q));
+        .map((m, idx) => ({ m, idx, paid: isMemberPaid(m, unitKey, period) }))
+        .filter(({ m, paid }) => {
+          if (feeFilter === 'paid' && !paid) return false;
+          if (feeFilter === 'unpaid' && paid) return false;
+          if (q && !m.name.toLowerCase().includes(q) && !(m.role || '').toLowerCase().includes(q)) return false;
+          return true;
+        });
 
       document.getElementById('memberTableBody').innerHTML = filtered.length
-        ? filtered.map(({ m, idx }) => `
+        ? filtered.map(({ m, idx, paid }) => `
           <tr>
             <td class="py-2 font-medium">${m.name}</td>
             <td>${m.role}</td>
-            <td><span class="px-2 py-0.5 rounded text-xs ${m.status === 'Aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">${m.status}</span></td>
+            <td><span class="px-2 py-0.5 rounded text-xs ${m.status === 'Aktif' ? 'bg-slate-200 text-slate-800' : 'bg-slate-100 text-slate-500'}">${m.status}</span></td>
+            <td>
+              <button type="button" onclick="toggleMemberFee(${idx})" class="no-print px-2 py-0.5 rounded text-xs font-medium ${paid ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}" title="Klik untuk tukar status yuran (${period})">
+                ${paid ? 'Sudah Bayar' : 'Belum Bayar'}
+              </button>
+              <span class="hidden print:inline text-xs">${paid ? 'Sudah Bayar' : 'Belum Bayar'}</span>
+            </td>
             <td class="no-print text-right whitespace-nowrap space-x-2 text-xs">
               <button onclick="openMemberModal(${idx})" class="text-navy hover:underline">Edit</button>
               <button onclick="deleteMember(${idx})" class="text-red-600 hover:underline">Padam</button>
             </td>
           </tr>
         `).join('')
-        : '<tr><td colspan="4" class="py-3 text-slate-500">Tiada ahli sepadan atau belum direkodkan.</td></tr>';
+        : '<tr><td colspan="5" class="py-3 text-slate-500">Tiada ahli sepadan atau belum direkodkan.</td></tr>';
     }
 
     // Carta Organisasi (Tambah, Edit, Padam)
@@ -895,9 +1031,9 @@
       }
 
       const titles = {
-        akrab: ['Dashboard AKRAB Kent', 'Ahli Aktif, Carta Organisasi, Takwim Tahunan, OPR, Fail Rasmi & Kewangan'],
-        upsk: ['Dashboard UPsK', 'Unit Psikologi & Kaunseling IPG Kampus Kent — Ahli, Carta, Takwim, OPR, Fail & Kewangan'],
-        prsd: ['Dashboard PRSD', 'Pembimbing Rakan Siswa Pendidik IPG Kampus Kent — Ahli, Carta, Takwim, OPR, Fail & Kewangan']
+        akrab: ['Dashboard AKRAB Kent', 'Yuran Tahunan • Ahli Aktif, Carta Organisasi, Takwim Tahunan, OPR, Fail Rasmi & Kewangan'],
+        upsk: ['Dashboard UPsK', 'Yuran Bulanan • Unit Psikologi & Kaunseling IPG Kampus Kent'],
+        prsd: ['Dashboard PRSD', 'Yuran Bulanan • Pembimbing Rakan Siswa Pendidik IPG Kampus Kent']
       };
       const [t, s] = titles[state.activeUnit];
       document.getElementById('unitTitle').textContent = t;
