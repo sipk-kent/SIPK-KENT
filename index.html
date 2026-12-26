@@ -193,7 +193,10 @@
           </section>
 
           <section class="bg-white rounded-xl border p-5 space-y-3">
-            <h3 class="font-bold text-slate-900">Carta Organisasi</h3>
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-slate-900">Carta Organisasi</h3>
+              <button onclick="openOrgModal()" class="text-xs bg-navy text-white px-3 py-1.5 rounded-lg">+ Tambah Jawatan</button>
+            </div>
             <div id="orgChartBox" class="space-y-2 text-sm"></div>
           </section>
         </div>
@@ -501,6 +504,36 @@
       });
     }
 
+    function openOrgModal(editIdx = null) {
+      const unit = state.units[state.activeUnit];
+      const existing = editIdx !== null ? unit.org[editIdx] : null;
+      openModal(existing ? 'Kemaskini Carta Organisasi' : 'Tambah Jawatan Carta Organisasi', `
+        <input id="orgLevel" type="text" placeholder="Peringkat / Jawatan (cth: Ketua Unit)" class="w-full border rounded-lg px-3 py-2" value="${existing ? existing.level.replace(/"/g, '&quot;') : ''}" />
+        <input id="orgName" type="text" placeholder="Nama pegawai / penyandang" class="w-full border rounded-lg px-3 py-2" value="${existing ? existing.name.replace(/"/g, '&quot;') : ''}" />
+      `, () => {
+        const level = document.getElementById('orgLevel').value.trim();
+        const name = document.getElementById('orgName').value.trim();
+        if (!level || !name) return showToast('Sila lengkapkan peringkat jawatan dan nama.');
+        if (existing) {
+          unit.org[editIdx] = { level, name };
+          addAudit(`Kemaskini carta organisasi (${state.activeUnit.toUpperCase()}): ${level}`);
+        } else {
+          unit.org.push({ level, name });
+          addAudit(`Tambah carta organisasi (${state.activeUnit.toUpperCase()}): ${level}`);
+        }
+        closeModal();
+        renderApp();
+      });
+    }
+
+    function deleteOrg(idx) {
+      const unit = state.units[state.activeUnit];
+      const removed = unit.org[idx];
+      unit.org.splice(idx, 1);
+      addAudit(`Padam carta organisasi (${state.activeUnit.toUpperCase()}): ${removed?.level || ''}`);
+      renderApp();
+    }
+
     function openCalendarModal() {
       openModal('Tambah Program Takwim Tahunan', `
         <input id="calMonth" type="text" placeholder="Bulan / Tarikh (cth: Ogos)" class="w-full border rounded-lg px-3 py-2" />
@@ -663,9 +696,18 @@
         : '<tr><td colspan="3" class="py-3 text-slate-500">Belum ada ahli aktif direkodkan.</td></tr>';
 
       document.getElementById('orgChartBox').innerHTML = unit.org.length
-        ? unit.org.map(o =>
-          `<div class="border rounded-lg p-3 bg-slate-50"><div class="text-xs text-slate-500 font-semibold">${o.level}</div><div class="font-medium text-slate-800">${o.name}</div></div>`
-        ).join('')
+        ? unit.org.map((o, i) => `
+          <div class="border rounded-lg p-3 bg-slate-50 flex items-start justify-between gap-3">
+            <div>
+              <div class="text-xs text-slate-500 font-semibold">${o.level}</div>
+              <div class="font-medium text-slate-800">${o.name}</div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 text-xs">
+              <button onclick="openOrgModal(${i})" class="text-navy hover:underline">Edit</button>
+              <button onclick="deleteOrg(${i})" class="text-red-600 hover:underline">Padam</button>
+            </div>
+          </div>
+        `).join('')
         : '<p class="text-sm text-slate-500">Belum ada carta organisasi.</p>';
 
       document.getElementById('calendarList').innerHTML = unit.calendar.length
