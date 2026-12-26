@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIPK KENT — Sistem Pengurusan Unit Psikologi & Kaunseling</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root {
+      --navy: #0b192c;
+      --navy-mid: #0f294a;
+      --gold: #c59b27;
+      --bg: #f4f6f9;
+    }
+    body { background: var(--bg); font-family: system-ui, -apple-system, sans-serif; color: #0f172a; }
+    .bg-navy { background: var(--navy); }
+    .bg-navy-mid { background: var(--navy-mid); }
+    .text-gold { color: var(--gold); }
+    .border-gold { border-color: var(--gold); }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- TOAST NOTIFIKASI -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-navy text-white text-sm px-4 py-3 rounded-lg shadow-lg border-l-4 border-gold"></div>
+
+  <!-- SKRIN LOG MASUK -->
+  <section id="loginView" class="min-h-screen flex items-center justify-center p-4 bg-navy">
+    <div class="w-full max-w-lg bg-white rounded-xl shadow-2xl overflow-hidden border-t-4 border-gold">
+      <div class="bg-navy-mid text-white p-6">
+        <div class="text-xs uppercase tracking-widest text-gold font-semibold">IPG Kampus Kent, Tuaran</div>
+        <h1 class="text-2xl font-bold mt-1">SIPK KENT</h1>
+        <p class="text-sm text-slate-300 mt-1">Log Masuk Berasaskan Peranan (Admin, Kaunselor, PRSD & AKRAB Kent)</p>
+      </div>
+      <form id="loginForm" class="p-6 space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">ID Pengguna</label>
+          <input id="loginId" type="text" required class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="cth: admin_kent" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Kata Laluan</label>
+          <input id="loginPass" type="password" required class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="••••••••" />
+        </div>
+        <p id="loginError" class="text-sm text-red-600 hidden"></p>
+        <button type="submit" class="w-full bg-navy text-white py-2.5 rounded-lg font-semibold hover:bg-navy-mid transition">
+          Log Masuk ke SIPK KENT
+        </button>
+
+        <div class="pt-3 border-t space-y-2">
+          <div class="text-xs font-semibold text-slate-800">Akses Demo Pantas (4 Peranan):</div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <button type="button" onclick="quickLogin('admin_kent','Kent@2026')" class="border rounded-lg p-2 text-left hover:bg-slate-50">
+              <div class="font-bold text-slate-900">Admin Sistem</div>
+              <div class="text-slate-500">HARRY JADE VICTOR</div>
+            </button>
+            <button type="button" onclick="quickLogin('nurul_fildza','Sipk@2026')" class="border rounded-lg p-2 text-left hover:bg-slate-50">
+              <div class="font-bold text-slate-900">Kaunselor SIPK</div>
+              <div class="text-slate-500">NURUL FILDZA</div>
+            </button>
+            <button type="button" onclick="quickLogin('amt_prsd','Prsd@2026')" class="border rounded-lg p-2 text-left hover:bg-slate-50">
+              <div class="font-bold text-slate-900">AMT / Ahli PRSD</div>
+              <div class="text-slate-500">Dashboard PRSD</div>
+            </button>
+            <button type="button" onclick="quickLogin('akrab_kent','Akrab@2026')" class="border rounded-lg p-2 text-left hover:bg-slate-50">
+              <div class="font-bold text-slate-900">AKRAB Kent</div>
+              <div class="text-slate-500">Dashboard AKRAB</div>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- APLIKASI UTAMA -->
+  <div id="appView" class="hidden min-h-screen flex flex-col md:flex-row">
+    <aside class="w-full md:w-72 bg-navy text-white flex-shrink-0 flex flex-col">
+      <div class="p-5 border-b border-slate-700">
+        <div class="text-xs uppercase tracking-widest text-gold font-semibold">IPG Kampus Kent</div>
+        <div class="text-xl font-bold mt-0.5">SIPK KENT</div>
+        <div id="userBadge" class="mt-3 text-xs bg-navy-mid rounded-lg p-2.5 text-slate-200"></div>
+      </div>
+      <nav class="p-3 space-y-1 flex-1 text-sm">
+        <button id="nav-akrab" data-unit="akrab" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left hover:bg-navy-mid">
+          <i data-lucide="users" class="w-4 h-4"></i> Dashboard AKRAB Kent
+        </button>
+        <button id="nav-upsk" data-unit="upsk" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left hover:bg-navy-mid">
+          <i data-lucide="shield-check" class="w-4 h-4"></i> Dashboard UPsK
+        </button>
+        <button id="nav-prsd" data-unit="prsd" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left hover:bg-navy-mid">
+          <i data-lucide="graduation-cap" class="w-4 h-4"></i> Dashboard PRSD
+        </button>
+        <button id="nav-accounts" data-unit="accounts" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left hover:bg-navy-mid">
+          <i data-lucide="key-round" class="w-4 h-4"></i> Akaun & Keselamatan
+        </button>
+      </nav>
+      <div class="p-3 border-t border-slate-700">
+        <button id="logoutBtn" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-red-600/90 hover:bg-red-600 text-sm font-medium">
+          <i data-lucide="log-out" class="w-4 h-4"></i> Log Keluar
+        </button>
+      </div>
+    </aside>
+
+    <main class="flex-1 p-4 md:p-8 space-y-6">
+      <header class="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+        <div>
+          <h2 id="unitTitle" class="text-2xl font-bold text-slate-900">Dashboard AKRAB Kent</h2>
+          <p id="unitSubtitle" class="text-sm text-slate-600">Ahli Aktif, Carta Organisasi, Takwim Tahunan, OPR, Fail Rasmi & Kewangan</p>
+        </div>
+        <div id="auditSummary" class="text-xs bg-white border rounded-lg px-3 py-2 text-slate-600"></div>
+      </header>
+
+      <!-- KANDUNGAN UNIT -->
+      <div id="unitContent" class="space-y-6">
+        <!-- 1. Kewangan & Penyata Perbelanjaan -->
+        <section class="bg-white rounded-xl border p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-bold text-slate-900">Kewangan & Penyata Perbelanjaan</h3>
+            <button onclick="openFinanceModal()" class="text-xs bg-navy text-white px-3 py-1.5 rounded-lg">+ Tambah Rekod Kewangan</button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="border rounded-lg p-4 bg-slate-50">
+              <div class="text-xs text-slate-500">Peruntukan / Pendapatan</div>
+              <div id="kpiIncome" class="text-xl font-bold text-emerald-700 mt-1">RM 0.00</div>
+            </div>
+            <div class="border rounded-lg p-4 bg-slate-50">
+              <div class="text-xs text-slate-500">Perbelanjaan</div>
+              <div id="kpiExpense" class="text-xl font-bold text-rose-700 mt-1">RM 0.00</div>
+            </div>
+            <div class="border rounded-lg p-4 bg-slate-50">
+              <div class="text-xs text-slate-500">Baki Semasa</div>
+              <div id="kpiBalance" class="text-xl font-bold text-navy mt-1">RM 0.00</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+            <div class="h-56">
+              <canvas id="financeChart"></canvas>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="border-b text-slate-500">
+                  <tr><th class="py-2">Tarikh</th><th>Butiran</th><th>Jenis</th><th>Jumlah (RM)</th><th></th></tr>
+                </thead>
+                <tbody id="financeTableBody" class="divide-y"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Ahli Aktif & Carta Organisasi -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <section class="bg-white rounded-xl border p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-slate-900">Senarai Ahli Aktif</h3>
+              <button onclick="openMemberModal()" class="text-xs bg-navy text-white px-3 py-1.5 rounded-lg">+ Tambah Ahli</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="border-b text-slate-500">
+                  <tr><th class="py-2">Nama</th><th>Jawatan / Peranan</th><th>Status</th></tr>
+                </thead>
+                <tbody id="memberTableBody" class="divide-y"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="bg-white rounded-xl border p-5 space-y-3">
+            <h3 class="font-bold text-slate-900">Carta Organisasi</h3>
+            <div id="orgChartBox" class="space-y-2 text-sm"></div>
+          </section>
+        </div>
+
+        <!-- 3. Takwim Tahunan -->
+        <section class="bg-white rounded-xl border p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-slate-900">Takwim Tahunan</h3>
+            <button onclick="openCalendarModal()" class="text-xs bg-navy text-white px-3 py-1.5 rounded-lg">+ Tambah Program</button>
+          </div>
+          <div id="calendarList" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm"></div>
+        </section>
+
+        <!-- 4. Dokumentasi Bergambar & OPR -->
+        <section class="bg-white rounded-xl border p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-bold text-slate-900">Dokumentasi Bergambar & OPR Aktiviti</h3>
+            <button onclick="openOprModal()" class="text-xs bg-navy text-white px-3 py-1.5 rounded-lg">+ Muat Naik Gambar & OPR</button>
+          </div>
+          <div id="oprGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- 5. Fail Kertas Cadangan & Minit Mesyuarat -->
+        <section class="bg-white rounded-xl border p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-bold text-slate-900">Fail Kertas Cadangan & Minit Mesyuarat</h3>
+            <div class="flex items-center gap-2">
+              <select id="docTypeSelect" class="text-xs border rounded-lg px-2 py-1.5">
+                <option value="Kertas Cadangan">Kertas Cadangan</option>
+                <option value="Minit Mesyuarat">Minit Mesyuarat</option>
+              </select>
+              <label class="text-xs bg-navy text-white px-3 py-1.5 rounded-lg cursor-pointer">
+                Muat Naik Fail
+                <input type="file" accept=".pdf,.doc,.docx,.ppt,.pptx" class="hidden" onchange="handleDocUpload(event)" />
+              </label>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="border-b text-slate-500">
+                <tr><th class="py-2">Jenis</th><th>Nama Fail</th><th>Saiz</th><th>Tindakan</th></tr>
+              </thead>
+              <tbody id="docTableBody" class="divide-y"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- KANDUNGAN AKAUN & KESELAMATAN -->
+      <section id="accountsContent" class="hidden bg-white rounded-xl border p-5 space-y-5">
+        <h3 class="font-bold text-slate-900">Tukar ID & Kata Laluan Sendiri</h3>
+        <form id="changeCredForm" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <input id="newUserId" type="text" placeholder="ID Pengguna Baharu" class="border rounded-lg px-3 py-2 text-sm" required />
+          <input id="newPassword" type="password" placeholder="Kata Laluan Baharu" class="border rounded-lg px-3 py-2 text-sm" required />
+          <button class="bg-navy text-white rounded-lg px-4 py-2 text-sm font-semibold">Simpan Perubahan</button>
+        </form>
+
+        <div id="adminAuditSection" class="pt-4 border-t space-y-2">
+          <h4 class="font-semibold text-slate-800 text-sm">Log Audit Keselamatan (Admin & Kaunselor)</h4>
+          <ul id="auditList" class="text-xs text-slate-600 space-y-1 max-h-56 overflow-y-auto"></ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL GENERIK -->
+  <div id="modalBackdrop" class="fixed inset-0 z-40 hidden bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl w-full max-w-md p-6 space-y-4 shadow-xl">
+      <h4 id="modalTitle" class="font-bold text-lg text-slate-900"></h4>
+      <div id="modalBody" class="space-y-3 text-sm"></div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded-lg border text-sm">Batal</button>
+        <button type="button" id="modalSaveBtn" class="px-4 py-1.5 rounded-lg bg-navy text-white text-sm font-semibold">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'sipk_kent_state_v5';
+    let financeChartInstance = null;
+
+    const DEFAULT_USERS = [
+      { id: 'u1', username: 'admin_kent', passwordHash: 'Kent@2026', name: 'HARRY JADE VICTOR', role: 'admin' },
+      { id: 'u2', username: 'nurul_fildza', passwordHash: 'Sipk@2026', name: 'NURUL FILDZA BINTI KUMIL ABDULLAH', role: 'kaunselor' },
+      { id: 'u3', username: 'sunarti_abu', passwordHash: 'Sipk@2026', name: 'SUNARTI BINTI ABU', role: 'kaunselor' },
+      { id: 'u4', username: 'amt_prsd', passwordHash: 'Prsd@2026', name: 'AMT / Ahli PRSD', role: 'prsd' },
+      { id: 'u5', username: 'akrab_kent', passwordHash: 'Akrab@2026', name: 'Ahli AKRAB Kent', role: 'akrab' }
+    ];
+
+    const seedUnit = (label, lead, members, income, expense) => ({
+      members,
+      org: [
+        { level: 'Penaung / Penasihat', name: 'Pengarah & Ketua Jabatan HEP IPG Kampus Kent' },
+        { level: 'Penyelaras / Ketua', name: lead },
+        { level: 'AJK / Ahli Aktif', name: `${label} — Dokumentasi, Kebajikan & Program` }
+      ],
+      calendar: [
+        { date: 'Februari', title: `Mesyuarat Agung & Perancangan ${label}` },
+        { date: 'Julai', title: `Program Kesejahteraan & OPR ${label}` },
+        { date: 'November', title: `Laporan Tahunan & Penilaian ${label}` }
+      ],
+      finance: [
+        { id: crypto.randomUUID(), date: '2026-01-15', desc: `Peruntukan Awal ${label}`, type: 'income', amount: income },
+        { id: crypto.randomUUID(), date: '2026-02-20', desc: `Bahan & Dokumentasi ${label}`, type: 'expense', amount: expense }
+      ],
+      opr: [],
+      docs: []
+    });
+
+    const DEFAULT_STATE = {
+      users: DEFAULT_USERS,
+      sessionUserId: null,
+      activeUnit: 'akrab',
+      units: {
+        akrab: seedUnit('AKRAB Kent', 'Penyelaras AKRAB IPG Kampus Kent', [
+          { name: 'HARRY JADE VICTOR', role: 'Penyelaras / Admin', status: 'Aktif' },
+          { name: 'Ahli AKRAB Kent', role: 'Pengerusi / Ahli Aktif', status: 'Aktif' }
+        ], 2500, 620),
+        upsk: seedUnit('UPsK', 'NURUL FILDZA BINTI KUMIL ABDULLAH & SUNARTI BINTI ABU', [
+          { name: 'NURUL FILDZA BINTI KUMIL ABDULLAH', role: 'Pegawai Psikologi / Kaunselor', status: 'Aktif' },
+          { name: 'SUNARTI BINTI ABU', role: 'Pegawai Psikologi / Kaunselor', status: 'Aktif' },
+          { name: 'HARRY JADE VICTOR', role: 'Penyelaras Sistem / Admin', status: 'Aktif' }
+        ], 4500, 1150),
+        prsd: seedUnit('PRSD', 'Jawatankuasa AMT PRSD IPG Kampus Kent', [
+          { name: 'AMT / Ahli PRSD', role: 'Ahli Majlis Tertinggi PRSD', status: 'Aktif' },
+          { name: 'Pembimbing Rakan Siswa 01', role: 'Fasilitator Sebaya', status: 'Aktif' }
+        ], 3000, 780)
+      },
+      audit: []
+    };
+
+    let state = loadState();
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? { ...DEFAULT_STATE, ...JSON.parse(raw) } : structuredClone(DEFAULT_STATE);
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+    function currentUser() {
+      return state.users.find(u => u.id === state.sessionUserId) || null;
+    }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+    function addAudit(action) {
+      const u = currentUser();
+      state.audit.unshift({
+        time: new Date().toLocaleString('ms-MY'),
+        actor: u ? `${u.name} (${u.role})` : 'Sistem',
+        action
+      });
+      state.audit = state.audit.slice(0, 120);
+      saveState();
+    }
+    function canAccessUnit(user, unitKey) {
+      if (!user) return false;
+      if (user.role === 'admin' || user.role === 'kaunselor') return true;
+      return user.role === unitKey;
+    }
+
+    function quickLogin(username, password) {
+      document.getElementById('loginId').value = username;
+      document.getElementById('loginPass').value = password;
+      document.getElementById('loginForm').requestSubmit();
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('loginId').value.trim();
+      const pass = document.getElementById('loginPass').value;
+      const found = state.users.find(u => u.username === id && u.passwordHash === pass);
+      const err = document.getElementById('loginError');
+      if (!found) {
+        err.textContent = 'ID Pengguna atau Kata Laluan tidak sah.';
+        err.classList.remove('hidden');
+        return;
+      }
+      err.classList.add('hidden');
+      state.sessionUserId = found.id;
+      if (found.role === 'prsd' || found.role === 'akrab') state.activeUnit = found.role;
+      addAudit('Log masuk ke SIPK KENT');
+      renderApp();
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      addAudit('Log keluar daripada SIPK KENT');
+      state.sessionUserId = null;
+      saveState();
+      renderApp();
+    });
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const u = currentUser();
+        const target = btn.dataset.unit;
+        if (target !== 'accounts' && !canAccessUnit(u, target)) {
+          showToast('Akses unit ini dihadkan mengikut peranan anda.');
+          return;
+        }
+        state.activeUnit = target;
+        saveState();
+        renderApp();
+      });
+    });
+
+    document.getElementById('changeCredForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const u = currentUser();
+      if (!u) return;
+      u.username = document.getElementById('newUserId').value.trim();
+      u.passwordHash = document.getElementById('newPassword').value;
+      addAudit(`Mengemaskini ID/kata laluan sendiri (${u.username})`);
+      e.target.reset();
+      showToast('ID dan kata laluan berjaya dikemaskini.');
+      renderApp();
+    });
+
+    // Modal helpers
+    let modalSaveHandler = null;
+    function openModal(title, html, onSave) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = html;
+      modalSaveHandler = onSave;
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+    }
+    function closeModal() {
+      document.getElementById('modalBackdrop').classList.add('hidden');
+      modalSaveHandler = null;
+    }
+    document.getElementById('modalSaveBtn').addEventListener('click', () => {
+      if (modalSaveHandler) modalSaveHandler();
+    });
+
+    function openFinanceModal() {
+      openModal('Tambah Rekod Kewangan', `
+        <input id="finDate" type="date" class="w-full border rounded-lg px-3 py-2" value="${new Date().toISOString().slice(0,10)}" />
+        <input id="finDesc" type="text" placeholder="Butiran transaksi" class="w-full border rounded-lg px-3 py-2" />
+        <select id="finType" class="w-full border rounded-lg px-3 py-2">
+          <option value="income">Peruntukan / Pendapatan</option>
+          <option value="expense">Perbelanjaan</option>
+        </select>
+        <input id="finAmount" type="number" step="0.01" min="0" placeholder="Jumlah (RM)" class="w-full border rounded-lg px-3 py-2" />
+      `, () => {
+        const desc = document.getElementById('finDesc').value.trim();
+        const amount = parseFloat(document.getElementById('finAmount').value);
+        if (!desc || isNaN(amount) || amount <= 0) return showToast('Sila isi butiran dan jumlah yang sah.');
+        state.units[state.activeUnit].finance.unshift({
+          id: crypto.randomUUID(),
+          date: document.getElementById('finDate').value,
+          desc,
+          type: document.getElementById('finType').value,
+          amount
+        });
+        addAudit(`Tambah rekod kewangan (${state.activeUnit.toUpperCase()}): ${desc}`);
+        closeModal();
+        renderApp();
+      });
+    }
+
+    function deleteFinance(id) {
+      const u = currentUser();
+      if (!u || !['admin', 'kaunselor'].includes(u.role)) {
+        return showToast('Hanya Admin atau Kaunselor boleh memadam rekod kewangan.');
+      }
+      const unit = state.units[state.activeUnit];
+      unit.finance = unit.finance.filter(f => f.id !== id);
+      addAudit(`Padam rekod kewangan (${state.activeUnit.toUpperCase()})`);
+      renderApp();
+    }
+
+    function openMemberModal() {
+      openModal('Tambah Ahli Aktif', `
+        <input id="memName" type="text" placeholder="Nama penuh ahli" class="w-full border rounded-lg px-3 py-2" />
+        <input id="memRole" type="text" placeholder="Jawatan / Peranan" class="w-full border rounded-lg px-3 py-2" value="Ahli Aktif" />
+      `, () => {
+        const name = document.getElementById('memName').value.trim();
+        if (!name) return showToast('Sila masukkan nama ahli.');
+        state.units[state.activeUnit].members.push({
+          name,
+          role: document.getElementById('memRole').value.trim() || 'Ahli Aktif',
+          status: 'Aktif'
+        });
+        addAudit(`Tambah ahli ${name} ke ${state.activeUnit.toUpperCase()}`);
+        closeModal();
+        renderApp();
+      });
+    }
+
+    function openCalendarModal() {
+      openModal('Tambah Program Takwim Tahunan', `
+        <input id="calMonth" type="text" placeholder="Bulan / Tarikh (cth: Ogos)" class="w-full border rounded-lg px-3 py-2" />
+        <input id="calTitle" type="text" placeholder="Nama program / aktiviti" class="w-full border rounded-lg px-3 py-2" />
+      `, () => {
+        const date = document.getElementById('calMonth').value.trim();
+        const title = document.getElementById('calTitle').value.trim();
+        if (!date || !title) return showToast('Sila lengkapkan bulan dan nama program.');
+        state.units[state.activeUnit].calendar.push({ date, title });
+        addAudit(`Tambah takwim ${state.activeUnit.toUpperCase()}: ${title}`);
+        closeModal();
+        renderApp();
+      });
+    }
+
+    function openOprModal() {
+      openModal('Muat Naik Gambar & OPR', `
+        <input id="oprTitle" type="text" placeholder="Tajuk aktiviti OPR" class="w-full border rounded-lg px-3 py-2" />
+        <textarea id="oprSummary" rows="3" placeholder="Ringkasan OPR (objektif, kehadiran & impak)" class="w-full border rounded-lg px-3 py-2"></textarea>
+        <input id="oprFile" type="file" accept="image/*" class="w-full border rounded-lg px-3 py-2" />
+      `, () => {
+        const file = document.getElementById('oprFile').files?.[0];
+        const title = document.getElementById('oprTitle').value.trim();
+        if (!file || !title) return showToast('Sila pilih gambar dan masukkan tajuk OPR.');
+        const summary = document.getElementById('oprSummary').value.trim() || '-';
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.units[state.activeUnit].opr.unshift({
+            title, summary, dataUrl: reader.result, date: new Date().toLocaleDateString('ms-MY')
+          });
+          addAudit(`Muat naik OPR (${state.activeUnit.toUpperCase()}): ${title}`);
+          closeModal();
+          renderApp();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function handleDocUpload(ev) {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const type = document.getElementById('docTypeSelect').value;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.units[state.activeUnit].docs.unshift({
+          type, name: file.name, size: file.size, dataUrl: reader.result
+        });
+        addAudit(`Muat naik ${type} (${state.activeUnit.toUpperCase()}): ${file.name}`);
+        renderApp();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function downloadDoc(idx) {
+      const doc = state.units[state.activeUnit].docs[idx];
+      if (!doc) return;
+      const a = document.createElement('a');
+      a.href = doc.dataUrl;
+      a.download = doc.name;
+      a.click();
+      addAudit(`Muat turun fail: ${doc.name}`);
+      renderApp();
+    }
+
+    function renderFinance(unit, user) {
+      const income = unit.finance.filter(f => f.type === 'income').reduce((s, f) => s + Number(f.amount || 0), 0);
+      const expense = unit.finance.filter(f => f.type === 'expense').reduce((s, f) => s + Number(f.amount || 0), 0);
+      const balance = income - expense;
+
+      document.getElementById('kpiIncome').textContent = `RM ${income.toFixed(2)}`;
+      document.getElementById('kpiExpense').textContent = `RM ${expense.toFixed(2)}`;
+      document.getElementById('kpiBalance').textContent = `RM ${balance.toFixed(2)}`;
+
+      const canDelete = user && ['admin', 'kaunselor'].includes(user.role);
+      document.getElementById('financeTableBody').innerHTML = unit.finance.map(f => `
+        <tr>
+          <td class="py-2 whitespace-nowrap">${f.date}</td>
+          <td>${f.desc}</td>
+          <td><span class="px-2 py-0.5 rounded text-xs ${f.type === 'income' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${f.type === 'income' ? 'Pendapatan' : 'Perbelanjaan'}</span></td>
+          <td class="font-medium">${Number(f.amount).toFixed(2)}</td>
+          <td>${canDelete ? `<button onclick="deleteFinance('${f.id}')" class="text-xs text-red-600 hover:underline">Padam</button>` : ''}</td>
+        </tr>
+      `).join('');
+
+      const ctx = document.getElementById('financeChart');
+      if (financeChartInstance) financeChartInstance.destroy();
+      financeChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Peruntukan', 'Perbelanjaan', 'Baki Semasa'],
+          datasets: [{
+            label: 'Jumlah (RM)',
+            data: [income, expense, balance],
+            backgroundColor: ['#0f766e', '#e11d48', '#0f294a']
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+    }
+
+    function renderApp() {
+      const u = currentUser();
+      document.getElementById('loginView').classList.toggle('hidden', !!u);
+      document.getElementById('appView').classList.toggle('hidden', !u);
+      if (!u) return;
+
+      document.getElementById('userBadge').innerHTML = `<div class="font-semibold">${u.name}</div><div class="text-gold uppercase">${u.role}</div>`;
+      document.getElementById('auditSummary').textContent = `Rekod Audit: ${state.audit.length}`;
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const key = btn.dataset.unit;
+        const allowed = key === 'accounts' || canAccessUnit(u, key);
+        const active = key === state.activeUnit;
+        btn.classList.toggle('opacity-40', !allowed);
+        btn.className = `nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left ${active ? 'bg-navy-mid text-gold font-semibold' : 'hover:bg-navy-mid'} ${!allowed ? 'opacity-40' : ''}`;
+      });
+
+      const isAccounts = state.activeUnit === 'accounts';
+      document.getElementById('unitContent').classList.toggle('hidden', isAccounts);
+      document.getElementById('accountsContent').classList.toggle('hidden', !isAccounts);
+
+      if (isAccounts) {
+        const canSeeAudit = u.role === 'admin' || u.role === 'kaunselor';
+        document.getElementById('adminAuditSection').classList.toggle('hidden', !canSeeAudit);
+        document.getElementById('auditList').innerHTML = state.audit.map(a => `<li>[${a.time}] <b>${a.actor}</b> — ${a.action}</li>`).join('') || '<li>Tiada rekod.</li>';
+        lucide.createIcons();
+        return;
+      }
+
+      const titles = {
+        akrab: ['Dashboard AKRAB Kent', 'Ahli Aktif, Carta Organisasi, Takwim Tahunan, OPR, Fail Rasmi & Kewangan'],
+        upsk: ['Dashboard UPsK', 'Unit Psikologi & Kaunseling IPG Kampus Kent — Ahli, Carta, Takwim, OPR, Fail & Kewangan'],
+        prsd: ['Dashboard PRSD', 'Pembimbing Rakan Siswa Pendidik IPG Kampus Kent — Ahli, Carta, Takwim, OPR, Fail & Kewangan']
+      };
+      const [t, s] = titles[state.activeUnit];
+      document.getElementById('unitTitle').textContent = t;
+      document.getElementById('unitSubtitle').textContent = s;
+
+      const unit = state.units[state.activeUnit];
+      renderFinance(unit, u);
+
+      document.getElementById('memberTableBody').innerHTML = unit.members.map(m =>
+        `<tr><td class="py-2 font-medium">${m.name}</td><td>${m.role}</td><td><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">${m.status}</span></td></tr>`
+      ).join('');
+
+      document.getElementById('orgChartBox').innerHTML = unit.org.map(o =>
+        `<div class="border rounded-lg p-3 bg-slate-50"><div class="text-xs text-slate-500 font-semibold">${o.level}</div><div class="font-medium text-slate-800">${o.name}</div></div>`
+      ).join('');
+
+      document.getElementById('calendarList').innerHTML = unit.calendar.map(c =>
+        `<div class="border rounded-lg p-3"><div class="text-xs font-bold text-gold">${c.date}</div><div class="font-medium mt-1">${c.title}</div></div>`
+      ).join('');
+
+      document.getElementById('oprGrid').innerHTML = unit.opr.length ? unit.opr.map(o =>
+        `<div class="border rounded-lg overflow-hidden"><img src="${o.dataUrl}" class="w-full h-40 object-cover" alt="${o.title}" /><div class="p-3"><div class="font-bold text-sm">${o.title}</div><div class="text-xs text-slate-500">${o.date}</div><p class="text-xs text-slate-600 mt-1">${o.summary}</p></div></div>`
+      ).join('') : '<p class="text-sm text-slate-500">Belum ada dokumentasi OPR dimuat naik.</p>';
+
+      document.getElementById('docTableBody').innerHTML = unit.docs.length ? unit.docs.map((d, i) =>
+        `<tr><td class="py-2">${d.type}</td><td class="font-medium">${d.name}</td><td>${(d.size / 1024).toFixed(1)} KB</td><td><button onclick="downloadDoc(${i})" class="text-xs bg-slate-900 text-white px-2.5 py-1 rounded">Muat Turun</button></td></tr>`
+      ).join('') : '<tr><td colspan="4" class="py-3 text-slate-500">Belum ada kertas cadangan atau minit mesyuarat.</td></tr>';
+
+      lucide.createIcons();
+    }
+
+    renderApp();
+  </script>
+</body>
+</html>
