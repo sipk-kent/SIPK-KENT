@@ -142,10 +142,10 @@
     .hub-module-btn {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-start;
       width: 100%;
       text-align: left;
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       color: #1e293b;
       padding: 0.35rem 0.45rem;
       border-radius: 0.35rem;
@@ -551,13 +551,6 @@
     }
     function isMemberPaid(member, unitKey, period) { return Boolean((member.fees || {})[period]); }
 
-    function unitBalance(unitKey) {
-      const rows = state.units[unitKey]?.finance || [];
-      const inc = rows.filter(f => f.type === 'income').reduce((s, f) => s + Number(f.amount || 0), 0);
-      const exp = rows.filter(f => f.type === 'expense').reduce((s, f) => s + Number(f.amount || 0), 0);
-      return inc - exp;
-    }
-
     function openUnitDashboard(unitKey) {
       const u = currentUser();
       if (!canAccessUnit(u, unitKey)) {
@@ -605,12 +598,12 @@
 
     function renderMainHub(user) {
       const unitModules = (key) => [
-        { label: 'Keahlian dan Yuran', count: state.units[key].members.length, fn: `openUnitModule('${key}','sec-members','all')` },
-        { label: 'Kewangan dan Perbelanjaan', count: state.units[key].finance.length, fn: `openUnitModule('${key}','sec-finance')` },
-        { label: 'Carta Organisasi', count: state.units[key].org.length, fn: `openUnitModule('${key}','sec-org')` },
-        { label: 'Takwim Tahunan', count: state.units[key].calendar.length, fn: `openUnitModule('${key}','sec-calendar')` },
-        { label: 'OPR dan Dokumentasi', count: state.units[key].opr.length + state.units[key].docs.length, fn: `openUnitModule('${key}','sec-opr')` },
-        { label: 'Laporan dan Audit', count: state.audit.length, fn: `openUnitDashboard('${key}')` }
+        { label: 'Keahlian dan Yuran', fn: `openUnitModule('${key}','sec-members','all')` },
+        { label: 'Kewangan dan Perbelanjaan', fn: `openUnitModule('${key}','sec-finance')` },
+        { label: 'Carta Organisasi', fn: `openUnitModule('${key}','sec-org')` },
+        { label: 'Takwim Tahunan', fn: `openUnitModule('${key}','sec-calendar')` },
+        { label: 'OPR dan Dokumentasi', fn: `openUnitModule('${key}','sec-opr')` },
+        { label: 'Laporan dan Audit', fn: `openUnitDashboard('${key}')` }
       ];
 
       const cards = [
@@ -618,12 +611,6 @@
           key: 'upsk',
           title: 'DASHBOARD UPSK',
           desc: 'Unit Psikologi & Kaunseling',
-          badge: 'Yuran Bulanan',
-          stats: [
-            ['Ahli', state.units.upsk.members.length],
-            ['OPR', state.units.upsk.opr.length],
-            ['Baki', `RM ${unitBalance('upsk').toFixed(0)}`]
-          ],
           modules: unitModules('upsk'),
           icon: 'heart-handshake',
           bg: 'bg-sky-100 text-sky-900',
@@ -634,12 +621,6 @@
           key: 'akrab',
           title: 'DASHBOARD AKRAB',
           desc: 'Rakan Pembimbing Perkhidmatan Awam',
-          badge: 'Yuran Tahunan',
-          stats: [
-            ['Ahli', state.units.akrab.members.length],
-            ['OPR', state.units.akrab.opr.length],
-            ['Baki', `RM ${unitBalance('akrab').toFixed(0)}`]
-          ],
           modules: unitModules('akrab'),
           icon: 'users',
           bg: 'bg-emerald-100 text-emerald-900',
@@ -650,12 +631,6 @@
           key: 'prsd',
           title: 'DASHBOARD PRSD',
           desc: 'Pembimbing Rakan Siswa Pendidik',
-          badge: 'Yuran Bulanan',
-          stats: [
-            ['Ahli', state.units.prsd.members.length],
-            ['OPR', state.units.prsd.opr.length],
-            ['Baki', `RM ${unitBalance('prsd').toFixed(0)}`]
-          ],
           modules: unitModules('prsd'),
           icon: 'graduation-cap',
           bg: 'bg-indigo-100 text-indigo-900',
@@ -666,17 +641,11 @@
           key: 'accounts',
           title: 'PENTADBIRAN SISTEM',
           desc: 'Akaun, Kata Laluan & Audit',
-          badge: 'Keselamatan',
-          stats: [
-            ['Audit', state.audit.length],
-            ['Peranan', user.role.toUpperCase()],
-            ['Akaun', state.users.length]
-          ],
           modules: [
-            { label: 'Tukar ID & Kata Laluan', count: null, fn: "switchViewMode('accounts')" },
-            { label: 'Log Audit Keselamatan', count: state.audit.length, fn: "switchViewMode('accounts')" },
-            { label: 'Senarai Akaun Berdaftar', count: state.users.length, fn: "switchViewMode('accounts')" },
-            { label: 'Eksport Backup JSON', count: null, fn: 'exportUnitJson()' }
+            { label: 'Tukar ID & Kata Laluan', fn: "switchViewMode('accounts')" },
+            { label: 'Log Audit Keselamatan', fn: "switchViewMode('accounts')" },
+            { label: 'Senarai Akaun Berdaftar', fn: "switchViewMode('accounts')" },
+            { label: 'Eksport Backup JSON', fn: 'exportUnitJson()' }
           ],
           icon: 'shield-check',
           bg: 'bg-amber-100 text-amber-900',
@@ -690,8 +659,7 @@
           <div>
             <div class="flex items-start justify-between gap-2">
               <div>
-                <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-200/80 text-slate-700">${c.badge}</span>
-                <button type="button" ${c.allowed ? `onclick="${c.onClick}"` : 'disabled'} class="block text-left text-base font-extrabold uppercase tracking-wide text-portal mt-1.5 ${c.allowed ? 'hover:underline cursor-pointer' : 'cursor-not-allowed'}">${c.title}</button>
+                <button type="button" ${c.allowed ? `onclick="${c.onClick}"` : 'disabled'} class="block text-left text-base font-extrabold uppercase tracking-wide text-portal ${c.allowed ? 'hover:underline cursor-pointer' : 'cursor-not-allowed'}">${c.title}</button>
                 <p class="text-xs text-slate-600 mt-0.5">${c.desc}</p>
               </div>
               <div class="portal-icon ${c.bg}">
@@ -699,16 +667,7 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-3 gap-1.5 mt-3 pt-3 border-t border-slate-200 text-center">
-              ${c.stats.map(([lbl, val]) => `
-                <div class="bg-white border border-slate-200/80 rounded px-1.5 py-1.5">
-                  <div class="text-[10px] text-slate-500">${lbl}</div>
-                  <div class="text-xs font-bold text-slate-800 truncate">${val}</div>
-                </div>
-              `).join('')}
-            </div>
-
-            <ul class="mt-3 pt-2.5 border-t border-slate-200/80 space-y-0.5">
+            <ul class="mt-4 pt-3 border-t border-slate-200/80 space-y-0.5">
               ${c.modules.map(m => `
                 <li>
                   <button type="button" ${c.allowed ? `onclick="${m.fn}"` : 'disabled'} class="hub-module-btn ${c.allowed ? 'cursor-pointer' : 'cursor-not-allowed'}">
@@ -716,7 +675,6 @@
                       <span class="text-slate-400 text-xs">•</span>
                       <span>${m.label}</span>
                     </span>
-                    ${m.count !== null ? `<span class="text-[10px] font-semibold text-slate-500 bg-white border border-slate-200 rounded px-1.5 py-0.5">${m.count}</span>` : ''}
                   </button>
                 </li>
               `).join('')}
