@@ -429,7 +429,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="border p-4 bg-slate-50">
               <div class="text-xs text-slate-500">Peruntukan / Pendapatan</div>
               <div id="kpiIncome" class="text-xl font-bold text-emerald-700 mt-1">RM 0.00</div>
@@ -441,6 +441,10 @@
             <div class="border p-4 bg-slate-50">
               <div class="text-xs text-slate-500">Baki Semasa</div>
               <div id="kpiBalance" class="text-xl font-bold text-portal mt-1">RM 0.00</div>
+            </div>
+            <div class="border p-4 bg-amber-50/70">
+              <div class="text-xs text-amber-800">% Peruntukan Terbelanja</div>
+              <div id="kpiSpentPct" class="text-xl font-bold text-amber-800 mt-1">0%</div>
             </div>
           </div>
 
@@ -1393,8 +1397,8 @@
 
     function openFinanceModal(editId = null) {
       const u = currentUser();
-      if (!u || !['admin', 'kaunselor'].includes(u.role)) {
-        return showToast('Hanya Admin atau Kaunselor boleh mengurus rekod kewangan.');
+      if (!u) {
+        return showToast('Sila log masuk terlebih dahulu untuk mengurus rekod kewangan.');
       }
       const unit = state.units[state.activeUnit];
       const existing = editId ? unit.finance.find(f => f.id === editId) : null;
@@ -1420,8 +1424,8 @@
 
     function deleteFinance(id) {
       const u = currentUser();
-      if (!u || !['admin', 'kaunselor'].includes(u.role)) {
-        return showToast('Hanya Admin atau Kaunselor boleh memadam rekod kewangan.');
+      if (!u) {
+        return showToast('Sila log masuk terlebih dahulu untuk memadam rekod kewangan.');
       }
       const unit = state.units[state.activeUnit];
       const target = unit.finance.find(f => f.id === id);
@@ -1686,10 +1690,12 @@
       const filtered = unit.finance.filter(f => (fType === 'all' || f.type === fType) && (!fMonth || (f.date || '').startsWith(fMonth)));
       const income = filtered.filter(f => f.type === 'income').reduce((s, f) => s + Number(f.amount || 0), 0);
       const expense = filtered.filter(f => f.type === 'expense').reduce((s, f) => s + Number(f.amount || 0), 0);
+      const spentPct = income > 0 ? Math.min(100, Math.round((expense / income) * 100)) : (expense > 0 ? 100 : 0);
       document.getElementById('kpiIncome').textContent = `RM ${income.toFixed(2)}`;
       document.getElementById('kpiExpense').textContent = `RM ${expense.toFixed(2)}`;
       document.getElementById('kpiBalance').textContent = `RM ${(income - expense).toFixed(2)}`;
-      const canManage = user && ['admin', 'kaunselor'].includes(user.role);
+      document.getElementById('kpiSpentPct').textContent = `${spentPct}%`;
+      const canManage = Boolean(user);
       document.getElementById('financeTableBody').innerHTML = filtered.length
         ? filtered.map(f => `<tr><td class="py-2">${f.date}</td><td>${f.desc}</td><td>${f.type === 'income' ? 'Pendapatan' : 'Perbelanjaan'}</td><td class="font-medium">${Number(f.amount).toFixed(2)}</td><td class="no-print text-right text-xs space-x-2">${canManage ? `<button onclick="openFinanceModal('${f.id}')" class="text-portal hover:underline">Edit</button><button onclick="deleteFinance('${f.id}')" class="text-red-600 hover:underline">Padam</button>` : ''}</td></tr>`).join('')
         : '<tr><td colspan="5" class="py-3 text-slate-500">Tiada rekod kewangan.</td></tr>';
