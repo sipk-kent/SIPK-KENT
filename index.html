@@ -28,8 +28,8 @@
       return `${prefix}/${Date.now()}_${safeName}`;
     }
 
-    async function sipkUploadKertasKerja(unit, file) {
-      const path = sipkBuildPath(unit, file);
+    async function sipkUploadKertasKerja(unit, file, subFolder = "") {
+      const path = sipkBuildPath(unit, file, subFolder);
       const { error } = await sb.storage
         .from("kertas-kerja")
         .upload(path, file, { cacheControl: "3600", upsert: false });
@@ -105,11 +105,7 @@
       flex-shrink: 0;
       overflow: hidden;
     }
-    .header-emblem img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
+    .header-emblem img { width: 100%; height: 100%; object-fit: contain; }
 
     .top-nav-btn {
       padding: 0.75rem 1.15rem;
@@ -124,93 +120,22 @@
     .top-nav-btn:hover { background: var(--topbar-hover); }
     .top-nav-btn.active { border-bottom-color: #60a5fa; background: var(--topbar-hover); }
 
-    .portal-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      background: #e5e7eb;
-      border: 1px solid #cbd5e1;
-    }
-    .main-hub-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      background: #cbd5e1;
-      border: 1px solid #cbd5e1;
-      gap: 1px;
-    }
-    @media (max-width: 1240px) {
-      .main-hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    @media (max-width: 1024px) {
-      .portal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    @media (max-width: 640px) {
-      .portal-grid, .main-hub-grid { grid-template-columns: 1fr; }
-    }
-    .portal-tile {
-      background: #f8fafc;
-      border-right: 1px solid #cbd5e1;
-      border-bottom: 1px solid #cbd5e1;
-      padding: 1.25rem 1.4rem;
-      min-height: 210px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
+    .portal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #e5e7eb; border: 1px solid #cbd5e1; }
+    .main-hub-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #cbd5e1; border: 1px solid #cbd5e1; gap: 1px; }
+    @media (max-width: 1240px) { .main-hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 1024px) { .portal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .portal-grid, .main-hub-grid { grid-template-columns: 1fr; } }
+
+    .portal-tile { background: #f8fafc; border-right: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; padding: 1.25rem 1.4rem; min-height: 210px; display: flex; flex-direction: column; justify-content: space-between; }
     .portal-tile:hover { background: #ffffff; }
-    .hub-tile {
-      background: #f8fafc;
-      padding: 1.25rem 1.3rem;
-      min-height: 215px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      text-align: left;
-      width: 100%;
-      transition: background 0.15s ease, box-shadow 0.15s ease;
-    }
-    .hub-tile:hover:not(.is-disabled) {
-      background: #ffffff;
-      box-shadow: inset 0 3px 0 var(--portal-title);
-    }
-    .hub-module-btn {
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      width: 100%;
-      text-align: left;
-      font-size: 0.82rem;
-      color: #1e293b;
-      padding: 0.35rem 0.45rem;
-      border-radius: 0.35rem;
-      transition: background 0.12s ease, color 0.12s ease;
-    }
-    .hub-module-btn:hover {
-      background: #e0e7ff;
-      color: #1e2a78;
-      font-weight: 600;
-    }
-    .portal-icon {
-      width: 48px;
-      height: 48px;
-      border-radius: 9999px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      border: 2px solid rgba(15, 23, 42, 0.08);
-    }
-    .portal-link {
-      color: #1d4ed8;
-      font-size: 0.86rem;
-      text-align: left;
-      line-height: 1.45;
-    }
+    .hub-tile { background: #f8fafc; padding: 1.25rem 1.3rem; min-height: 215px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; width: 100%; transition: background 0.15s ease, box-shadow 0.15s ease; }
+    .hub-tile:hover:not(.is-disabled) { background: #ffffff; box-shadow: inset 0 3px 0 var(--portal-title); }
+    .hub-module-btn { display: flex; align-items: center; justify-content: flex-start; width: 100%; text-align: left; font-size: 0.82rem; color: #1e293b; padding: 0.35rem 0.45rem; border-radius: 0.35rem; transition: background 0.12s ease, color 0.12s ease; }
+    .hub-module-btn:hover { background: #e0e7ff; color: #1e2a78; font-weight: 600; }
+    .portal-icon { width: 48px; height: 48px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 2px solid rgba(15, 23, 42, 0.08); }
+    .portal-link { color: #1d4ed8; font-size: 0.86rem; text-align: left; line-height: 1.45; }
     .portal-link:hover { text-decoration: underline; }
-    .portal-muted {
-      color: #334155;
-      font-size: 0.86rem;
-      line-height: 1.45;
-    }
+    .portal-muted { color: #334155; font-size: 0.86rem; line-height: 1.45; }
 
     @media print {
       header, .no-print, #modalBackdrop, #toast { display: none !important; }
@@ -230,14 +155,8 @@
     <div class="w-full max-w-lg bg-white/95 backdrop-blur-md rounded-xl shadow-2xl overflow-hidden border-t-4 border-gold">
       <div class="bg-navy-mid text-white p-6 flex items-center gap-4">
         <div class="header-emblem">
-          <img
-            src="./logo-ipg-kent.png"
-            alt="Logo IPG Kampus Kent"
-            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
-          />
-          <span class="hidden w-full h-full items-center justify-center text-[11px] font-extrabold text-navy">
-            IPGK
-          </span>
+          <img src="./logo-ipg-kent.png" alt="Logo IPG Kampus Kent" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+          <span class="hidden w-full h-full items-center justify-center text-[11px] font-extrabold text-navy">IPGK</span>
         </div>
         <div>
           <div class="text-xs uppercase tracking-widest text-gold font-semibold">IPG Kampus Kent, Tuaran</div>
@@ -264,20 +183,13 @@
 
   <!-- APLIKASI UTAMA -->
   <div id="appView" class="hidden min-h-screen flex flex-col">
-    <!-- HEADER RASMI + TOPBAR NAVIGASI -->
     <header class="sticky top-0 z-30 shadow no-print">
       <div class="site-header text-white">
         <div class="max-w-[1440px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3.5">
             <div class="header-emblem">
-              <img
-                src="./logo-ipg-kent.png"
-                alt="Logo IPG Kampus Kent"
-                onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
-              />
-              <span class="hidden w-full h-full items-center justify-center text-[11px] font-extrabold text-navy">
-                IPGK
-              </span>
+              <img src="./logo-ipg-kent.png" alt="Logo IPG Kampus Kent" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+              <span class="hidden w-full h-full items-center justify-center text-[11px] font-extrabold text-navy">IPGK</span>
             </div>
             <div>
               <div class="flex flex-wrap items-center gap-2">
@@ -286,13 +198,14 @@
                   IPG Kampus Kent, Tuaran
                 </span>
               </div>
-              <p class="text-xs text-slate-200 mt-0.5">
-                Sistem Pengurusan Unit Psikologi &amp; Kaunseling • AKRAB, UPsK &amp; PRSD
-              </p>
+              <p class="text-xs text-slate-200 mt-0.5">Sistem Pengurusan Unit Psikologi &amp; Kaunseling • AKRAB, UPsK &amp; PRSD</p>
             </div>
           </div>
 
           <div class="flex items-center gap-2 text-xs">
+            <span id="dbSyncBadge" class="px-2.5 py-1 rounded-md bg-emerald-500/20 border border-emerald-300/40 text-emerald-100 font-semibold">
+              Cache Lokal
+            </span>
             <span id="headerUnitBadge" class="px-2.5 py-1 rounded-md bg-white/10 border border-white/20 text-amber-200 font-semibold">
               Menu Utama
             </span>
@@ -319,22 +232,17 @@
     </header>
 
     <main class="flex-1 max-w-[1440px] w-full mx-auto p-4 md:p-5 space-y-4">
-      <!-- BAR RINGKAS UNIT & ALAT -->
       <div class="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-300 px-4 py-3 no-print">
         <div>
           <h2 id="unitTitle" class="text-lg font-bold text-portal uppercase tracking-wide">Menu Utama SIPK KENT</h2>
           <p id="unitSubtitle" class="text-xs text-slate-600">Pilih dashboard unit atau pentadbiran sistem</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <button type="button" id="backToUnitGridBtn" onclick="switchViewMode('grid')" class="hidden text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">
-            ← Dashboard Unit
-          </button>
-          <button type="button" id="showAllModulesBtn" onclick="switchViewMode('detail', 'all')" class="hidden text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">
-            Semua Modul Unit
-          </button>
-          <button type="button" id="backToGridBtn" onclick="switchViewMode('main')" class="hidden text-xs bg-navy text-white px-3 py-1.5 rounded font-medium">
-            ← Kembali ke Menu Utama
-          </button>
+          <button type="button" id="backToUnitGridBtn" onclick="switchViewMode('grid')" class="hidden text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">← Dashboard Unit</button>
+          <button type="button" id="showAllModulesBtn" onclick="switchViewMode('detail', 'all')" class="hidden text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">Semua Modul Unit</button>
+          <button type="button" id="backToGridBtn" onclick="switchViewMode('main')" class="hidden text-xs bg-navy text-white px-3 py-1.5 rounded font-medium">← Kembali ke Menu Utama</button>
+          <button type="button" onclick="syncAllFromSupabase(true)" class="text-xs bg-emerald-700 text-white hover:bg-emerald-800 px-3 py-1.5 rounded font-medium">Segerak Supabase</button>
+          <button type="button" onclick="migrateLocalToSupabase()" class="text-xs bg-amber-600 text-white hover:bg-amber-700 px-3 py-1.5 rounded font-medium">Migrasi ke Supabase</button>
           <button type="button" onclick="window.print()" class="text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">Cetak Laporan</button>
           <button type="button" onclick="exportFinanceCsv()" class="text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">CSV Kewangan</button>
           <button type="button" onclick="exportMembersCsv()" class="text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">CSV Ahli</button>
@@ -343,12 +251,11 @@
         </div>
       </div>
 
-      <!-- 0. MENU UTAMA (4 DASHBOARD TERUS + MODUL SETIAP UNIT) -->
+      <!-- 0. MENU UTAMA -->
       <section id="mainHubSection" class="space-y-3">
         <div id="mainHubGrid" class="main-hub-grid"></div>
         <div id="mainHubStrip" class="bg-white border border-slate-300 px-4 py-3 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-600"></div>
 
-        <!-- ANALISIS PROGRAM (KAD KPI SAHAJA) -->
         <section id="programAnalysisSection" class="bg-white border border-slate-300 p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -362,7 +269,6 @@
               </select>
             </div>
           </div>
-
           <div id="programKpiGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
         </section>
       </section>
@@ -372,9 +278,8 @@
         <div id="portalGrid" class="portal-grid"></div>
       </section>
 
-      <!-- 2. PANEL KERJA (PAPARAN KHUSUS MENGIKUT MODUL YANG DIPILIH) -->
+      <!-- 2. PANEL KERJA -->
       <div id="unitDetailPanels" class="hidden space-y-6">
-        <!-- AHLI AKTIF & STATUS YURAN -->
         <section id="sec-members" class="bg-white border border-slate-300 p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -394,37 +299,21 @@
           </div>
 
           <div class="grid grid-cols-3 gap-3 text-center">
-            <div class="border p-2.5 bg-slate-50">
-              <div class="text-[11px] text-slate-500">Jumlah Ahli</div>
-              <div id="feeTotalCount" class="text-base font-bold text-slate-900">0</div>
-            </div>
-            <div class="border p-2.5 bg-emerald-50/70">
-              <div class="text-[11px] text-emerald-700">Sudah Bayar</div>
-              <div id="feePaidCount" class="text-base font-bold text-emerald-700">0</div>
-            </div>
-            <div class="border p-2.5 bg-rose-50/70">
-              <div class="text-[11px] text-rose-700">Belum Bayar</div>
-              <div id="feeUnpaidCount" class="text-base font-bold text-rose-700">0</div>
-            </div>
+            <div class="border p-2.5 bg-slate-50"><div class="text-[11px] text-slate-500">Jumlah Ahli</div><div id="feeTotalCount" class="text-base font-bold text-slate-900">0</div></div>
+            <div class="border p-2.5 bg-emerald-50/70"><div class="text-[11px] text-emerald-700">Sudah Bayar</div><div id="feePaidCount" class="text-base font-bold text-emerald-700">0</div></div>
+            <div class="border p-2.5 bg-rose-50/70"><div class="text-[11px] text-rose-700">Belum Bayar</div><div id="feeUnpaidCount" class="text-base font-bold text-rose-700">0</div></div>
           </div>
 
           <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
               <thead class="border-b text-slate-500">
-                <tr>
-                  <th class="py-2">Nama</th>
-                  <th>Jawatan</th>
-                  <th>Status Ahli</th>
-                  <th>Yuran</th>
-                  <th class="no-print text-right">Tindakan</th>
-                </tr>
+                <tr><th class="py-2">Nama</th><th>Jawatan</th><th>Status Ahli</th><th>Yuran</th><th class="no-print text-right">Tindakan</th></tr>
               </thead>
               <tbody id="memberTableBody" class="divide-y"></tbody>
             </table>
           </div>
         </section>
 
-        <!-- KEWANGAN & PENYATA PERBELANJAAN -->
         <section id="sec-finance" class="bg-white border border-slate-300 p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-bold text-portal uppercase">Kewangan & Penyata Perbelanjaan</h3>
@@ -440,28 +329,14 @@
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="border p-4 bg-slate-50">
-              <div class="text-xs text-slate-500">Peruntukan / Pendapatan</div>
-              <div id="kpiIncome" class="text-xl font-bold text-emerald-700 mt-1">RM 0.00</div>
-            </div>
-            <div class="border p-4 bg-slate-50">
-              <div class="text-xs text-slate-500">Perbelanjaan</div>
-              <div id="kpiExpense" class="text-xl font-bold text-rose-700 mt-1">RM 0.00</div>
-            </div>
-            <div class="border p-4 bg-slate-50">
-              <div class="text-xs text-slate-500">Baki Semasa</div>
-              <div id="kpiBalance" class="text-xl font-bold text-portal mt-1">RM 0.00</div>
-            </div>
-            <div class="border p-4 bg-amber-50/70">
-              <div class="text-xs text-amber-800">% Peruntukan Terbelanja</div>
-              <div id="kpiSpentPct" class="text-xl font-bold text-amber-800 mt-1">0%</div>
-            </div>
+            <div class="border p-4 bg-slate-50"><div class="text-xs text-slate-500">Peruntukan / Pendapatan</div><div id="kpiIncome" class="text-xl font-bold text-emerald-700 mt-1">RM 0.00</div></div>
+            <div class="border p-4 bg-slate-50"><div class="text-xs text-slate-500">Perbelanjaan</div><div id="kpiExpense" class="text-xl font-bold text-rose-700 mt-1">RM 0.00</div></div>
+            <div class="border p-4 bg-slate-50"><div class="text-xs text-slate-500">Baki Semasa</div><div id="kpiBalance" class="text-xl font-bold text-portal mt-1">RM 0.00</div></div>
+            <div class="border p-4 bg-amber-50/70"><div class="text-xs text-amber-800">% Peruntukan Terbelanja</div><div id="kpiSpentPct" class="text-xl font-bold text-amber-800 mt-1">0%</div></div>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
-            <div class="h-56">
-              <canvas id="financeChart"></canvas>
-            </div>
+            <div class="h-56"><canvas id="financeChart"></canvas></div>
             <div class="overflow-x-auto">
               <table class="w-full text-sm text-left">
                 <thead class="border-b text-slate-500">
@@ -473,7 +348,6 @@
           </div>
         </section>
 
-        <!-- CARTA ORGANISASI & TAKWIM -->
         <div id="sec-org-cal-wrap" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <section id="sec-org" class="bg-white border border-slate-300 p-5 space-y-3">
             <div class="flex items-center justify-between">
@@ -492,7 +366,6 @@
           </section>
         </div>
 
-        <!-- OPR -->
         <section id="sec-opr" class="bg-white border border-slate-300 p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-bold text-portal uppercase">Dokumentasi Bergambar & OPR Aktiviti</h3>
@@ -501,7 +374,6 @@
           <div id="oprGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
         </section>
 
-        <!-- DOKUMEN -->
         <section id="sec-docs" class="bg-white border border-slate-300 p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-bold text-portal uppercase">Fail Kertas Cadangan & Minit Mesyuarat</h3>
@@ -531,23 +403,17 @@
           </div>
         </section>
 
-        <!-- MODUL PERKHIDMATAN -->
         <section id="sec-services" class="bg-white border border-slate-300 p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="font-bold text-portal uppercase">Modul Perkhidmatan</h3>
               <p class="text-xs text-slate-500">Repositori panduan, SOP, borang &amp; rujukan perkhidmatan unit</p>
             </div>
-            <div class="flex flex-wrap items-center gap-2 no-print">
-              <button type="button" onclick="openServiceModal()" class="text-xs bg-navy text-white px-3 py-1.5 rounded">
-                + Tambah Modul Perkhidmatan
-              </button>
-            </div>
+            <button type="button" onclick="openServiceModal()" class="no-print text-xs bg-navy text-white px-3 py-1.5 rounded">+ Tambah Modul Perkhidmatan</button>
           </div>
           <div id="serviceList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm"></div>
         </section>
 
-        <!-- PELAPORAN TAHUNAN AUTOMATIK (DALAM LAPORAN & AUDIT) -->
         <section id="sec-annual-audit" class="bg-white border border-slate-300 p-5 space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
             <div>
@@ -557,28 +423,15 @@
             <div class="flex flex-wrap items-center gap-2 no-print">
               <label for="annualReportYear" class="text-xs font-medium text-slate-600">Tahun Laporan:</label>
               <select id="annualReportYear" onchange="renderAnnualAuditReport()" class="text-xs border rounded px-2.5 py-1.5 bg-white"></select>
-              <button type="button" onclick="exportAnnualReportCsv()" class="text-xs bg-navy text-white px-3 py-1.5 rounded">
-                Muat Turun CSV
-              </button>
-              <button type="button" onclick="downloadAnnualReportHtml()" class="text-xs bg-portal text-white px-3 py-1.5 rounded">
-                Muat Turun Laporan (HTML/PDF)
-              </button>
+              <button type="button" onclick="exportAnnualReportCsv()" class="text-xs bg-navy text-white px-3 py-1.5 rounded">Muat Turun CSV</button>
+              <button type="button" onclick="downloadAnnualReportHtml()" class="text-xs bg-portal text-white px-3 py-1.5 rounded">Muat Turun Laporan (HTML/PDF)</button>
             </div>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div class="border rounded-lg p-4 bg-emerald-50/50 space-y-2">
-              <div class="text-xs font-bold uppercase text-emerald-800">1. Ringkasan Kewangan</div>
-              <div id="annualFinSummary" class="text-xs text-slate-700 space-y-1"></div>
-            </div>
-            <div class="border rounded-lg p-4 bg-sky-50/50 space-y-2">
-              <div class="text-xs font-bold uppercase text-sky-900">2. Ringkasan Keahlian &amp; Yuran</div>
-              <div id="annualMemberSummary" class="text-xs text-slate-700 space-y-1"></div>
-            </div>
-            <div class="border rounded-lg p-4 bg-amber-50/50 space-y-2">
-              <div class="text-xs font-bold uppercase text-amber-900">3. Ringkasan Aktiviti (Takwim &amp; OPR)</div>
-              <div id="annualActivitySummary" class="text-xs text-slate-700 space-y-1"></div>
-            </div>
+            <div class="border rounded-lg p-4 bg-emerald-50/50 space-y-2"><div class="text-xs font-bold uppercase text-emerald-800">1. Ringkasan Kewangan</div><div id="annualFinSummary" class="text-xs text-slate-700 space-y-1"></div></div>
+            <div class="border rounded-lg p-4 bg-sky-50/50 space-y-2"><div class="text-xs font-bold uppercase text-sky-900">2. Ringkasan Keahlian &amp; Yuran</div><div id="annualMemberSummary" class="text-xs text-slate-700 space-y-1"></div></div>
+            <div class="border rounded-lg p-4 bg-amber-50/50 space-y-2"><div class="text-xs font-bold uppercase text-amber-900">3. Ringkasan Aktiviti (Takwim &amp; OPR)</div><div id="annualActivitySummary" class="text-xs text-slate-700 space-y-1"></div></div>
           </div>
 
           <div class="space-y-2">
@@ -586,12 +439,7 @@
             <div class="overflow-x-auto border rounded-lg">
               <table class="w-full text-sm text-left">
                 <thead class="bg-slate-100 border-b text-slate-600 text-xs uppercase">
-                  <tr>
-                    <th class="py-2 px-3">Tarikh / Bulan</th>
-                    <th class="py-2 px-3">Program / Aktiviti</th>
-                    <th class="py-2 px-3">Sumber</th>
-                    <th class="py-2 px-3">Status OPR</th>
-                  </tr>
+                  <tr><th class="py-2 px-3">Tarikh / Bulan</th><th class="py-2 px-3">Program / Aktiviti</th><th class="py-2 px-3">Sumber</th><th class="py-2 px-3">Status OPR</th></tr>
                 </thead>
                 <tbody id="annualActivityTableBody" class="divide-y text-xs"></tbody>
               </table>
@@ -600,7 +448,7 @@
         </section>
       </div>
 
-      <!-- PENTADBIRAN SISTEM / AKAUN & KESELAMATAN -->
+      <!-- PENTADBIRAN SISTEM -->
       <section id="accountsContent" class="hidden bg-white border border-slate-300 p-5 space-y-6">
         <div>
           <h3 class="font-bold text-portal uppercase">Tukar ID & Kata Laluan Sendiri</h3>
@@ -611,53 +459,30 @@
           </form>
         </div>
 
-        <!-- RESET ID & KATA LALUAN AHLI BERPERANAN (ADMIN SAHAJA) -->
         <div id="adminRoleResetSection" class="pt-5 border-t space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h4 class="font-bold text-portal uppercase text-sm">Reset ID & Kata Laluan Ahli Peranan</h4>
-              <p class="text-xs text-slate-500">
-                Kaunselor SIPK (Nurul Fildza & Sunarti), AMT / Ahli PRSD & AKRAB Kent
-              </p>
+              <p class="text-xs text-slate-500">Kaunselor SIPK (Nurul Fildza & Sunarti), AMT / Ahli PRSD & AKRAB Kent</p>
             </div>
-            <button
-              type="button"
-              onclick="resetAllAssignedRolesToDefault()"
-              class="text-xs bg-amber-100 text-amber-900 border border-amber-300 px-3 py-1.5 rounded font-semibold hover:bg-amber-200"
-            >
-              Reset Semua ke Lalai
-            </button>
+            <button type="button" onclick="resetAllAssignedRolesToDefault()" class="text-xs bg-amber-100 text-amber-900 border border-amber-300 px-3 py-1.5 rounded font-semibold hover:bg-amber-200">Reset Semua ke Lalai</button>
           </div>
-
           <div class="overflow-x-auto border rounded-lg bg-white">
             <table class="w-full text-xs text-left">
               <thead class="bg-slate-100 border-b text-slate-600 uppercase">
-                <tr>
-                  <th class="py-2.5 px-3">Peranan</th>
-                  <th class="py-2.5 px-3">Nama Ahli</th>
-                  <th class="py-2.5 px-3">ID Lalai</th>
-                  <th class="py-2.5 px-3">Kata Laluan Lalai</th>
-                  <th class="py-2.5 px-3">ID Baharu</th>
-                  <th class="py-2.5 px-3">Kata Laluan Baharu</th>
-                  <th class="py-2.5 px-3 text-right">Tindakan</th>
-                </tr>
+                <tr><th class="py-2.5 px-3">Peranan</th><th class="py-2.5 px-3">Nama Ahli</th><th class="py-2.5 px-3">ID Lalai</th><th class="py-2.5 px-3">Kata Laluan Lalai</th><th class="py-2.5 px-3">ID Baharu</th><th class="py-2.5 px-3">Kata Laluan Baharu</th><th class="py-2.5 px-3 text-right">Tindakan</th></tr>
               </thead>
               <tbody id="assignedRoleResetBody" class="divide-y"></tbody>
             </table>
           </div>
         </div>
 
-        <!-- LOG AUDIT KESELAMATAN & RESET -->
         <div id="adminAuditSection" class="pt-5 border-t space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h4 class="font-semibold text-slate-800 text-sm">Log Audit Keselamatan (Admin & Kaunselor)</h4>
             <div id="adminAuditActions" class="hidden flex items-center gap-2">
-              <button type="button" onclick="exportAuditJson()" class="text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">
-                Eksport Audit
-              </button>
-              <button type="button" onclick="resetAuditLog()" class="text-xs bg-red-600 text-white hover:bg-red-700 px-3 py-1.5 rounded font-semibold">
-                Reset Log Audit
-              </button>
+              <button type="button" onclick="exportAuditJson()" class="text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">Eksport Audit</button>
+              <button type="button" onclick="resetAuditLog()" class="text-xs bg-red-600 text-white hover:bg-red-700 px-3 py-1.5 rounded font-semibold">Reset Paparan Audit</button>
             </div>
           </div>
           <ul id="auditList" class="text-xs text-slate-600 space-y-1 max-h-56 overflow-y-auto bg-slate-50 border rounded p-3"></ul>
@@ -681,8 +506,13 @@
   <script>
     const STORAGE_KEY = 'sipk_kent_state_v6';
     let financeChartInstance = null;
-    let viewMode = 'main'; // 'main' | 'grid' | 'detail' | 'accounts'
-    let activeDetailSection = 'all'; // 'all' | 'sec-members' | 'sec-finance' | 'sec-org' | 'sec-calendar' | 'sec-opr' | 'sec-docs' | 'sec-services' | 'sec-annual-audit'
+    let viewMode = 'main';
+    let activeDetailSection = 'all';
+    let supabaseReady = false;
+    let authUserId = null;
+
+    // Cache signed URL OPR dalam memori sahaja (tidak disimpan dalam localStorage)
+    const oprUrlCache = new Map();
 
     const DEFAULT_USERS = [
       { id: 'u1', username: 'admin_kent', passwordHash: 'Kent@2026', name: 'HARRY JADE VICTOR', role: 'admin' },
@@ -700,14 +530,7 @@
     ];
 
     const seedUnit = () => ({ members: [], org: [], calendar: [], finance: [], opr: [], docs: [], services: [] });
-
-    const DEFAULT_STATE = {
-      users: DEFAULT_USERS,
-      sessionUserId: null,
-      activeUnit: 'akrab',
-      units: { akrab: seedUnit(), upsk: seedUnit(), prsd: seedUnit() },
-      audit: []
-    };
+    const DEFAULT_STATE = { users: DEFAULT_USERS, sessionUserId: null, activeUnit: 'akrab', units: { akrab: seedUnit(), upsk: seedUnit(), prsd: seedUnit() }, audit: [] };
 
     let state = loadState();
     function loadState() {
@@ -724,11 +547,16 @@
             prsd: { ...seedUnit(), ...(parsed.units?.prsd || {}) }
           }
         };
-      } catch {
-        return structuredClone(DEFAULT_STATE);
-      }
+      } catch { return structuredClone(DEFAULT_STATE); }
     }
-    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function saveState() {
+      const cleanUnits = {};
+      ['akrab', 'upsk', 'prsd'].forEach(k => {
+        const u = state.units[k] || seedUnit();
+        cleanUnits[k] = { ...u, opr: (u.opr || []).map(o => ({ ...o, dataUrl: '' })) };
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, units: cleanUnits }));
+    }
     function currentUser() { return state.users.find(u => u.id === state.sessionUserId) || null; }
     function escapeAttr(val) { return String(val ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
     function showToast(msg) {
@@ -736,14 +564,143 @@
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
     }
-    function addAudit(action) {
-      const u = currentUser();
-      state.audit.unshift({ time: new Date().toLocaleString('ms-MY'), actor: u ? `${u.name} (${u.role})` : 'Sistem', action });
-      state.audit = state.audit.slice(0, 120);
+
+    async function getOprSignedUrl(storagePath, forceRefresh = false) {
+      if (!storagePath) return '';
+      const now = Date.now();
+      const cached = oprUrlCache.get(storagePath);
+      if (!forceRefresh && cached && cached.expiresAt > now) return cached.url;
+      const url = await sipkSignedUrl('dokumentasi-opr', storagePath);
+      oprUrlCache.set(storagePath, { url, expiresAt: now + 50 * 60 * 1000 });
+      return url;
+    }
+
+    async function hydrateOprUrlsForUnit(unitKey) {
+      const items = state.units[unitKey]?.opr || [];
+      await Promise.all(items.map(async (o) => {
+        if (!o.storagePath) return;
+        try { o.dataUrl = await getOprSignedUrl(o.storagePath); } catch {}
+      }));
+    }
+
+    async function loadSupabaseSessionAndProfile() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session?.user) { supabaseReady = false; authUserId = null; return null; }
+      const { data: profile, error } = await sb
+        .from('user_profiles')
+        .select('user_id, full_name, role, is_active')
+        .eq('user_id', session.user.id)
+        .single();
+      if (error || !profile || !profile.is_active) { supabaseReady = false; authUserId = null; return null; }
+      supabaseReady = true;
+      authUserId = session.user.id;
+      const userObj = { id: profile.user_id, email: session.user.email, username: session.user.email, name: profile.full_name, role: profile.role };
+      if (!state.users.some(u => u.id === userObj.id)) state.users.push(userObj);
+      state.sessionUserId = userObj.id;
+      return userObj;
+    }
+
+    async function syncUnitFromSupabase(unitKey) {
+      if (!supabaseReady) return;
+      const [members, finance, org, calendar, opr, docs, services] = await Promise.all([
+        sb.from('unit_members').select('*').eq('unit_key', unitKey).order('created_at', { ascending: true }),
+        sb.from('unit_finance').select('*').eq('unit_key', unitKey).order('tx_date', { ascending: false }),
+        sb.from('unit_org').select('*').eq('unit_key', unitKey).order('sort_order', { ascending: true }),
+        sb.from('unit_calendar').select('*').eq('unit_key', unitKey).order('created_at', { ascending: true }),
+        sb.from('unit_opr').select('*').eq('unit_key', unitKey).order('event_date', { ascending: false }),
+        sb.from('unit_docs').select('*').eq('unit_key', unitKey).order('created_at', { ascending: false }),
+        sb.from('unit_services').select('*').eq('unit_key', unitKey).order('updated_at', { ascending: false })
+      ]);
+      state.units[unitKey] = {
+        members: (members.data || []).map(r => ({ id: r.id, name: r.full_name, role: r.role_title, status: r.member_status, fees: r.fees || {} })),
+        finance: (finance.data || []).map(r => ({ id: r.id, date: r.tx_date, desc: r.description, type: r.tx_type, amount: Number(r.amount) })),
+        org: (org.data || []).map(r => ({ id: r.id, level: r.level_title, name: r.holder_name })),
+        calendar: (calendar.data || []).map(r => ({ id: r.id, date: r.period_label, title: r.program_title })),
+        opr: (opr.data || []).map(r => ({ id: r.id, title: r.title, summary: r.summary, storagePath: r.storage_path, date: r.event_date, dataUrl: '' })),
+        docs: (docs.data || []).map(r => ({ id: r.id, type: r.doc_type, name: r.file_name, size: Number(r.file_size || 0), storagePath: r.storage_path })),
+        services: (services.data || []).map(r => ({ id: r.id, title: r.title, category: r.category, desc: r.description, fileName: r.file_name || '', storagePath: r.storage_path || '', updatedAt: new Date(r.updated_at).toLocaleDateString('ms-MY') }))
+      };
+      await hydrateOprUrlsForUnit(unitKey);
       saveState();
     }
+
+    async function loadAuditSupabase(limit = 200) {
+      if (!supabaseReady) return;
+      const { data, error } = await sb.from('audit_logs').select('actor_label, action, created_at').order('created_at', { ascending: false }).limit(limit);
+      if (!error && data) {
+        state.audit = data.map(d => ({ time: new Date(d.created_at).toLocaleString('ms-MY'), actor: d.actor_label, action: d.action }));
+      }
+    }
+
+    async function syncAllFromSupabase(notify = false) {
+      const profile = await loadSupabaseSessionAndProfile();
+      if (!profile) {
+        if (notify) showToast('Sila log masuk dengan akaun Supabase Auth untuk menyegerak.');
+        return;
+      }
+      const allowedUnits = ['upsk', 'akrab', 'prsd'].filter(k => canAccessUnit(profile, k));
+      await Promise.all(allowedUnits.map(k => syncUnitFromSupabase(k)));
+      if (['admin', 'kaunselor'].includes(profile.role)) await loadAuditSupabase(200);
+      saveState();
+      renderApp();
+      if (notify) showToast('Data berjaya disegerakkan dengan Supabase.');
+    }
+
+    async function migrateLocalToSupabase() {
+      const profile = await loadSupabaseSessionAndProfile();
+      if (!profile) return showToast('Sila log masuk dengan akaun Supabase Auth dahulu.');
+      showToast('Memindahkan data lokal ke Supabase...');
+      try {
+        for (const unitKey of ['upsk', 'akrab', 'prsd']) {
+          if (!canAccessUnit(profile, unitKey)) continue;
+          const u = state.units[unitKey];
+          if (u.members.length) {
+            await sb.from('unit_members').insert(u.members.map(m => ({ unit_key: unitKey, full_name: m.name, role_title: m.role || 'Ahli Aktif', member_status: m.status || 'Aktif', fees: m.fees || {}, created_by: authUserId })));
+          }
+          if (u.finance.length) {
+            await sb.from('unit_finance').insert(u.finance.map(f => ({ unit_key: unitKey, tx_date: f.date, description: f.desc, tx_type: f.type, amount: Number(f.amount || 0), created_by: authUserId })));
+          }
+          if (u.org.length) {
+            await sb.from('unit_org').insert(u.org.map((o, idx) => ({ unit_key: unitKey, level_title: o.level, holder_name: o.name, sort_order: idx })));
+          }
+          if (u.calendar.length) {
+            await sb.from('unit_calendar').insert(u.calendar.map(c => ({ unit_key: unitKey, period_label: c.date, program_title: c.title, created_by: authUserId })));
+          }
+          if (u.opr.length) {
+            const rows = u.opr.filter(o => o.storagePath).map(o => ({ unit_key: unitKey, title: o.title, summary: o.summary || '-', storage_path: o.storagePath, created_by: authUserId }));
+            if (rows.length) await sb.from('unit_opr').insert(rows);
+          }
+          if (u.docs.length) {
+            const rows = u.docs.filter(d => d.storagePath).map(d => ({ unit_key: unitKey, doc_type: d.type, file_name: d.name, file_size: Number(d.size || 0), storage_path: d.storagePath, created_by: authUserId }));
+            if (rows.length) await sb.from('unit_docs').insert(rows);
+          }
+          if (u.services.length) {
+            await sb.from('unit_services').insert(u.services.map(s => ({ unit_key: unitKey, title: s.title, category: s.category || 'Garis Panduan', description: s.desc || '-', file_name: s.fileName || null, storage_path: s.storagePath || null, created_by: authUserId })));
+          }
+        }
+        await addAudit('Migrasi data lokal ke Supabase Postgres', state.activeUnit);
+        await syncAllFromSupabase(false);
+        showToast('Migrasi ke Supabase selesai.');
+      } catch (err) {
+        showToast('Ralat migrasi: ' + (err.message || err));
+      }
+    }
+
+    async function addAudit(action, unitKey = null) {
+      const u = currentUser();
+      const actorLabel = u ? `${u.name} (${u.role})` : 'Sistem';
+      state.audit.unshift({ time: new Date().toLocaleString('ms-MY'), actor: actorLabel, action });
+      state.audit = state.audit.slice(0, 200);
+      saveState();
+      if (supabaseReady && authUserId) {
+        try {
+          await sb.from('audit_logs').insert({ actor_user_id: authUserId, actor_label: actorLabel, action, unit_key: unitKey });
+        } catch {}
+      }
+    }
+
     function canAccessUnit(user, unitKey) {
       if (!user) return false;
       if (user.role === 'admin' || user.role === 'kaunselor') return true;
@@ -780,7 +737,6 @@
 
       const calRows = (unit.calendar || []).filter((c) => extractYear(c.date) === year);
       const oprRows = (unit.opr || []).filter((o) => extractYear(o.date) === year);
-
       const norm = (str) => String(str || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim();
       const matchedOprIdx = new Set();
 
@@ -793,24 +749,12 @@
         });
         const matched = foundIdx !== -1;
         if (matched) matchedOprIdx.add(foundIdx);
-        return {
-          date: c.date || year,
-          title: c.title || '-',
-          source: 'Takwim Tahunan',
-          status: matched ? 'Terlaksana (Ada OPR)' : 'Belum Ada OPR',
-          done: matched
-        };
+        return { date: c.date || year, title: c.title || '-', source: 'Takwim Tahunan', status: matched ? 'Terlaksana (Ada OPR)' : 'Belum Ada OPR', done: matched };
       });
 
       oprRows.forEach((o, idx) => {
         if (!matchedOprIdx.has(idx)) {
-          activityRows.push({
-            date: o.date || year,
-            title: o.title || '-',
-            source: 'OPR Sahaja',
-            status: 'Terlaksana (Luar Takwim)',
-            done: true
-          });
+          activityRows.push({ date: o.date || year, title: o.title || '-', source: 'OPR Sahaja', status: 'Terlaksana (Luar Takwim)', done: true });
         }
       });
 
@@ -818,12 +762,7 @@
       const executedCount = oprRows.length;
       const completionPct = plannedCount > 0 ? Math.min(100, Math.round((executedCount / plannedCount) * 100)) : (executedCount > 0 ? 100 : 0);
 
-      return {
-        year,
-        finance: { count: finRows.length, income, expense, balance, spentPct },
-        members: { total: members.length, active: activeMembers, paid: paidMembers, unpaid: unpaidMembers },
-        activities: { plannedCount, executedCount, completionPct, rows: activityRows }
-      };
+      return { year, finance: { count: finRows.length, income, expense, balance, spentPct }, members: { total: members.length, active: activeMembers, paid: paidMembers, unpaid: unpaidMembers }, activities: { plannedCount, executedCount, completionPct, rows: activityRows } };
     }
 
     function renderAnnualAuditReport() {
@@ -836,15 +775,12 @@
       (unit.finance || []).forEach((f) => { const y = extractYear(f.date); if (y) yearsSet.add(y); });
       (unit.calendar || []).forEach((c) => { const y = extractYear(c.date); if (y) yearsSet.add(y); });
       (unit.opr || []).forEach((o) => { const y = extractYear(o.date); if (y) yearsSet.add(y); });
-      (unit.members || []).forEach((m) => {
-        Object.keys(m.fees || {}).forEach((p) => { const y = extractYear(p); if (y) yearsSet.add(y); });
-      });
+      (unit.members || []).forEach((m) => { Object.keys(m.fees || {}).forEach((p) => { const y = extractYear(p); if (y) yearsSet.add(y); }); });
 
       const years = Array.from(yearsSet).sort((a, b) => b.localeCompare(a));
       const prev = yearSelect.value;
       yearSelect.innerHTML = years.map((y) => `<option value="${y}">${y}</option>`).join('');
       yearSelect.value = years.includes(prev) ? prev : years[0];
-
       const report = buildAnnualReportData(unitKey, yearSelect.value);
 
       document.getElementById('annualFinSummary').innerHTML = `
@@ -853,32 +789,24 @@
         <div>Perbelanjaan: <b class="text-rose-700">RM ${report.finance.expense.toFixed(2)}</b></div>
         <div>Baki Semasa: <b>RM ${report.finance.balance.toFixed(2)}</b> (${report.finance.spentPct}% terbelanja)</div>
       `;
-
       document.getElementById('annualMemberSummary').innerHTML = `
         <div>Jumlah Ahli Berdaftar: <b>${report.members.total}</b> (${report.members.active} Aktif)</div>
         <div>Sudah Bayar Yuran (${report.year}): <b class="text-emerald-700">${report.members.paid}</b></div>
         <div>Belum Bayar Yuran (${report.year}): <b class="text-rose-700">${report.members.unpaid}</b></div>
       `;
-
       document.getElementById('annualActivitySummary').innerHTML = `
         <div>Program Takwim (${report.year}): <b>${report.activities.plannedCount}</b></div>
         <div>OPR Dilaksanakan (${report.year}): <b class="text-emerald-700">${report.activities.executedCount}</b></div>
         <div>Kadar Pelaksanaan: <b>${report.activities.completionPct}%</b></div>
       `;
-
       document.getElementById('annualActivityTableBody').innerHTML = report.activities.rows.length
         ? report.activities.rows.map((r) => `
             <tr>
               <td class="py-2 px-3 whitespace-nowrap">${escapeAttr(r.date)}</td>
               <td class="py-2 px-3 font-medium">${escapeAttr(r.title)}</td>
               <td class="py-2 px-3 text-slate-600">${escapeAttr(r.source)}</td>
-              <td class="py-2 px-3">
-                <span class="px-2 py-0.5 rounded font-semibold ${r.done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-                  ${escapeAttr(r.status)}
-                </span>
-              </td>
-            </tr>
-          `).join('')
+              <td class="py-2 px-3"><span class="px-2 py-0.5 rounded font-semibold ${r.done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${escapeAttr(r.status)}</span></td>
+            </tr>`).join('')
         : '<tr><td colspan="4" class="py-3 px-3 text-slate-500">Tiada rekod takwim atau OPR bagi tahun ini.</td></tr>';
     }
 
@@ -906,76 +834,24 @@
         ...r.activities.rows.map((a) => [`"${a.date}"`, `"${String(a.title).replace(/"/g, '""')}"`, `"${a.source}"`, `"${a.status}"`].join(','))
       ];
       downloadBlob(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), `SIPK-KENT_${unitKey}_laporan_tahunan_${year}.csv`);
-      addAudit(`Muat turun CSV Pelaporan Tahunan Automatik (${unitKey.toUpperCase()}, ${year})`);
+      addAudit(`Muat turun CSV Pelaporan Tahunan Automatik (${unitKey.toUpperCase()}, ${year})`, unitKey);
       showToast('CSV Laporan Tahunan berjaya dimuat turun.');
-      renderApp();
     }
 
     function downloadAnnualReportHtml() {
       const unitKey = state.activeUnit;
       const year = document.getElementById('annualReportYear')?.value || String(new Date().getFullYear());
       const r = buildAnnualReportData(unitKey, year);
-      const html = `<!DOCTYPE html>
-<html lang="ms">
-<head>
-  <meta charset="UTF-8" />
-  <title>Laporan Tahunan ${unitKey.toUpperCase()} (${year}) — SIPK KENT</title>
-  <style>
-    body { font-family: system-ui, sans-serif; color: #0f172a; margin: 32px; }
-    h1 { color: #1e2a78; margin-bottom: 4px; }
-    .meta { color: #475569; font-size: 13px; margin-bottom: 20px; }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 24px; }
-    .card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; background: #f8fafc; font-size: 13px; }
-    .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; color: #1e2a78; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; }
-    th { background: #f1f5f9; }
-  </style>
-</head>
-<body>
-  <h1>Pelaporan Tahunan Automatik — Unit ${unitKey.toUpperCase()} (${year})</h1>
-  <div class="meta">SIPK KENT • IPG Kampus Kent, Tuaran • Dijana: ${new Date().toLocaleString('ms-MY')}</div>
-  <div class="grid">
-    <div class="card">
-      <h3>Kewangan</h3>
-      <div>Pendapatan: RM ${r.finance.income.toFixed(2)}</div>
-      <div>Perbelanjaan: RM ${r.finance.expense.toFixed(2)}</div>
-      <div>Baki: RM ${r.finance.balance.toFixed(2)} (${r.finance.spentPct}%)</div>
-    </div>
-    <div class="card">
-      <h3>Keahlian &amp; Yuran</h3>
-      <div>Jumlah Ahli: ${r.members.total} (${r.members.active} Aktif)</div>
-      <div>Sudah Bayar: ${r.members.paid}</div>
-      <div>Belum Bayar: ${r.members.unpaid}</div>
-    </div>
-    <div class="card">
-      <h3>Aktiviti (Takwim &amp; OPR)</h3>
-      <div>Program Takwim: ${r.activities.plannedCount}</div>
-      <div>OPR Dilaksanakan: ${r.activities.executedCount}</div>
-      <div>Kadar Pelaksanaan: ${r.activities.completionPct}%</div>
-    </div>
-  </div>
-  <table>
-    <thead><tr><th>Tarikh</th><th>Program / Aktiviti</th><th>Sumber</th><th>Status OPR</th></tr></thead>
-    <tbody>
-      ${r.activities.rows.length
-        ? r.activities.rows.map(a => `<tr><td>${escapeAttr(a.date)}</td><td>${escapeAttr(a.title)}</td><td>${escapeAttr(a.source)}</td><td>${escapeAttr(a.status)}</td></tr>`).join('')
-        : '<tr><td colspan="4">Tiada rekod takwim atau OPR bagi tahun ini.</td></tr>'}
-    </tbody>
-  </table>
-</body>
-</html>`;
+      const html = `<!DOCTYPE html><html lang="ms"><head><meta charset="UTF-8" /><title>Laporan Tahunan ${unitKey.toUpperCase()} (${year})</title><style>body{font-family:system-ui,sans-serif;color:#0f172a;margin:32px}h1{color:#1e2a78}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}.card{border:1px solid #cbd5e1;border-radius:8px;padding:12px;background:#f8fafc;font-size:13px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left}th{background:#f1f5f9}</style></head><body><h1>Pelaporan Tahunan Automatik — Unit ${unitKey.toUpperCase()} (${year})</h1><div class="grid"><div class="card"><b>Kewangan</b><div>Pendapatan: RM ${r.finance.income.toFixed(2)}</div><div>Perbelanjaan: RM ${r.finance.expense.toFixed(2)}</div><div>Baki: RM ${r.finance.balance.toFixed(2)} (${r.finance.spentPct}%)</div></div><div class="card"><b>Keahlian</b><div>Jumlah: ${r.members.total} (${r.members.active} Aktif)</div><div>Sudah Bayar: ${r.members.paid}</div><div>Belum Bayar: ${r.members.unpaid}</div></div><div class="card"><b>Aktiviti</b><div>Takwim: ${r.activities.plannedCount}</div><div>OPR: ${r.activities.executedCount}</div><div>Kadar: ${r.activities.completionPct}%</div></div></div><table><thead><tr><th>Tarikh</th><th>Program</th><th>Sumber</th><th>Status</th></tr></thead><tbody>${r.activities.rows.map(a => `<tr><td>${escapeAttr(a.date)}</td><td>${escapeAttr(a.title)}</td><td>${escapeAttr(a.source)}</td><td>${escapeAttr(a.status)}</td></tr>`).join('')}</tbody></table></body></html>`;
       downloadBlob(new Blob(['\uFEFF' + html], { type: 'text/html;charset=utf-8;' }), `SIPK-KENT_${unitKey}_laporan_tahunan_${year}.html`);
-      addAudit(`Muat turun Laporan Tahunan HTML (${unitKey.toUpperCase()}, ${year})`);
+      addAudit(`Muat turun Laporan Tahunan HTML (${unitKey.toUpperCase()}, ${year})`, unitKey);
       showToast('Fail Laporan Tahunan (HTML) berjaya dimuat turun.');
-      renderApp();
     }
 
     function renderProgramAnalysis() {
       const yearSelect = document.getElementById('progYearFilter');
       const kpiGrid = document.getElementById('programKpiGrid');
       if (!yearSelect || !kpiGrid) return;
-
       const unitKeys = ['upsk', 'akrab', 'prsd'];
       const yearsSet = new Set();
       unitKeys.forEach((key) => {
@@ -989,162 +865,92 @@
       yearSelect.value = years.includes(prevYear) || prevYear === 'all' ? prevYear : 'all';
       const selectedYear = yearSelect.value;
 
-      let totalPlanned = 0;
-      let totalExecuted = 0;
+      let totalPlanned = 0, totalExecuted = 0;
       unitKeys.forEach((key) => {
         const u = state.units[key];
         totalPlanned += (u.calendar || []).filter((c) => selectedYear === 'all' || extractYear(c.date) === selectedYear).length;
         totalExecuted += (u.opr || []).filter((o) => selectedYear === 'all' || extractYear(o.date) === selectedYear).length;
       });
-
       const rate = totalPlanned > 0 ? Math.min(100, Math.round((totalExecuted / totalPlanned) * 100)) : (totalExecuted > 0 ? 100 : 0);
-
       kpiGrid.innerHTML = `
-        <div class="border rounded p-4 bg-slate-50">
-          <div class="text-[11px] text-slate-500 uppercase font-semibold">Jumlah Program Dirancang (Takwim)</div>
-          <div class="text-2xl font-extrabold text-portal mt-1">${totalPlanned}</div>
-        </div>
-        <div class="border rounded p-4 bg-emerald-50/70">
-          <div class="text-[11px] text-emerald-700 uppercase font-semibold">Jumlah Program Dilaksanakan (OPR)</div>
-          <div class="text-2xl font-extrabold text-emerald-700 mt-1">${totalExecuted}</div>
-        </div>
-        <div class="border rounded p-4 bg-amber-50/70">
-          <div class="text-[11px] text-amber-800 uppercase font-semibold">Kadar Pelaksanaan (%)</div>
-          <div class="text-2xl font-extrabold text-amber-800 mt-1">${rate}%</div>
-        </div>
+        <div class="border rounded p-4 bg-slate-50"><div class="text-[11px] text-slate-500 uppercase font-semibold">Jumlah Program Dirancang (Takwim)</div><div class="text-2xl font-extrabold text-portal mt-1">${totalPlanned}</div></div>
+        <div class="border rounded p-4 bg-emerald-50/70"><div class="text-[11px] text-emerald-700 uppercase font-semibold">Jumlah Program Dilaksanakan (OPR)</div><div class="text-2xl font-extrabold text-emerald-700 mt-1">${totalExecuted}</div></div>
+        <div class="border rounded p-4 bg-amber-50/70"><div class="text-[11px] text-amber-800 uppercase font-semibold">Kadar Pelaksanaan (%)</div><div class="text-2xl font-extrabold text-amber-800 mt-1">${rate}%</div></div>
       `;
     }
 
     function ensureAssignedRoleUsers() {
       ASSIGNED_ROLE_ACCOUNTS.forEach(acc => {
         let existing = state.users.find(u => u.id === acc.id);
-        if (!existing) {
-          state.users.push({ id: acc.id, username: acc.defaultUsername, passwordHash: acc.defaultPassword, name: acc.name, role: acc.role });
-        } else {
-          existing.name = existing.name || acc.name;
-          existing.role = existing.role || acc.role;
-        }
+        if (!existing) state.users.push({ id: acc.id, username: acc.defaultUsername, passwordHash: acc.defaultPassword, name: acc.name, role: acc.role });
+        else { existing.name = existing.name || acc.name; existing.role = existing.role || acc.role; }
       });
     }
-
     function renderAssignedRoleResetTable() {
-      const tbody = document.getElementById('assignedRoleResetBody');
-      if (!tbody) return;
+      const tbody = document.getElementById('assignedRoleResetBody'); if (!tbody) return;
       ensureAssignedRoleUsers();
       tbody.innerHTML = ASSIGNED_ROLE_ACCOUNTS.map(acc => {
         const user = state.users.find(u => u.id === acc.id) || acc;
-        return `
-          <tr class="hover:bg-slate-50">
-            <td class="py-2.5 px-3 font-bold text-portal whitespace-nowrap">${escapeAttr(acc.roleLabel)}</td>
-            <td class="py-2.5 px-3 font-medium text-slate-900">${escapeAttr(user.name)}</td>
-            <td class="py-2.5 px-3 font-mono text-slate-600">${escapeAttr(acc.defaultUsername)}</td>
-            <td class="py-2.5 px-3 font-mono text-slate-600">${escapeAttr(acc.defaultPassword)}</td>
-            <td class="py-2.5 px-3"><input id="assignedId_${acc.id}" type="text" value="${escapeAttr(user.username)}" class="border rounded px-2 py-1 text-xs w-36 bg-white" placeholder="ID baharu" /></td>
-            <td class="py-2.5 px-3"><input id="assignedPass_${acc.id}" type="password" class="border rounded px-2 py-1 text-xs w-36 bg-white" placeholder="Kata laluan baharu" /></td>
-            <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1.5">
-              <button type="button" onclick="saveAssignedRoleCred('${acc.id}')" class="bg-navy text-white px-2.5 py-1 rounded font-semibold hover:bg-navy-mid">Simpan</button>
-              <button type="button" onclick="resetAssignedRoleDefault('${acc.id}')" class="border bg-white px-2.5 py-1 rounded hover:bg-slate-100">Reset Lalai</button>
-            </td>
-          </tr>
-        `;
+        return `<tr class="hover:bg-slate-50"><td class="py-2.5 px-3 font-bold text-portal whitespace-nowrap">${escapeAttr(acc.roleLabel)}</td><td class="py-2.5 px-3 font-medium text-slate-900">${escapeAttr(user.name)}</td><td class="py-2.5 px-3 font-mono text-slate-600">${escapeAttr(acc.defaultUsername)}</td><td class="py-2.5 px-3 font-mono text-slate-600">${escapeAttr(acc.defaultPassword)}</td><td class="py-2.5 px-3"><input id="assignedId_${acc.id}" type="text" value="${escapeAttr(user.username)}" class="border rounded px-2 py-1 text-xs w-36 bg-white" /></td><td class="py-2.5 px-3"><input id="assignedPass_${acc.id}" type="password" class="border rounded px-2 py-1 text-xs w-36 bg-white" placeholder="Kata laluan baharu" /></td><td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1.5"><button type="button" onclick="saveAssignedRoleCred('${acc.id}')" class="bg-navy text-white px-2.5 py-1 rounded font-semibold hover:bg-navy-mid">Simpan</button><button type="button" onclick="resetAssignedRoleDefault('${acc.id}')" class="border bg-white px-2.5 py-1 rounded hover:bg-slate-100">Reset Lalai</button></td></tr>`;
       }).join('');
     }
-
     function saveAssignedRoleCred(userId) {
-      const actor = currentUser();
-      if (!actor || actor.role !== 'admin') return showToast('Hanya Admin Sistem boleh mengemas kini ID & kata laluan ahli.');
+      const actor = currentUser(); if (!actor || actor.role !== 'admin') return showToast('Hanya Admin Sistem dibenarkan.');
       ensureAssignedRoleUsers();
-      const meta = ASSIGNED_ROLE_ACCOUNTS.find(a => a.id === userId);
-      const target = state.users.find(u => u.id === userId);
-      if (!meta || !target) return;
+      const meta = ASSIGNED_ROLE_ACCOUNTS.find(a => a.id === userId); const target = state.users.find(u => u.id === userId); if (!meta || !target) return;
       const newId = (document.getElementById(`assignedId_${userId}`)?.value || '').trim();
       const newPass = document.getElementById(`assignedPass_${userId}`)?.value || '';
       if (!newId) return showToast('ID Pengguna tidak boleh kosong.');
-      target.username = newId;
-      if (newPass.trim()) target.passwordHash = newPass;
+      target.username = newId; if (newPass.trim()) target.passwordHash = newPass;
       addAudit(`Admin kemas kini ID/kata laluan ${meta.roleLabel} (${meta.name}) -> ID: ${newId}`);
-      showToast(`Kredensial ${meta.roleLabel} (${meta.name}) berjaya disimpan.`);
-      renderApp();
+      showToast(`Kredensial ${meta.name} berjaya disimpan.`); renderApp();
     }
-
     function resetAssignedRoleDefault(userId) {
-      const actor = currentUser();
-      if (!actor || actor.role !== 'admin') return showToast('Hanya Admin Sistem boleh mereset ID & kata laluan ahli.');
+      const actor = currentUser(); if (!actor || actor.role !== 'admin') return showToast('Hanya Admin Sistem dibenarkan.');
       ensureAssignedRoleUsers();
-      const meta = ASSIGNED_ROLE_ACCOUNTS.find(a => a.id === userId);
-      const target = state.users.find(u => u.id === userId);
-      if (!meta || !target) return;
-      if (!confirm(`Reset ID (${meta.defaultUsername}) & kata laluan (${meta.defaultPassword}) bagi ${meta.roleLabel} — ${meta.name}?`)) return;
+      const meta = ASSIGNED_ROLE_ACCOUNTS.find(a => a.id === userId); const target = state.users.find(u => u.id === userId); if (!meta || !target) return;
+      if (!confirm(`Reset ${meta.name} ke lalai?`)) return;
       target.username = meta.defaultUsername; target.passwordHash = meta.defaultPassword; target.name = meta.name; target.role = meta.role;
-      addAudit(`Admin reset ${meta.roleLabel} (${meta.name}) ke ID & kata laluan lalai`);
-      showToast(`${meta.name} telah direset ke nilai lalai.`);
-      renderApp();
+      addAudit(`Admin reset ${meta.name} ke lalai`); showToast(`${meta.name} direset.`); renderApp();
     }
-
     function resetAllAssignedRolesToDefault() {
-      const actor = currentUser();
-      if (!actor || actor.role !== 'admin') return showToast('Hanya Admin Sistem boleh mereset semua akaun peranan.');
-      if (!confirm('Reset ID & kata laluan lalai untuk keempat-empat akaun (Kaunselor SIPK x2, AMT / Ahli PRSD & AKRAB Kent)?')) return;
+      const actor = currentUser(); if (!actor || actor.role !== 'admin') return showToast('Hanya Admin Sistem dibenarkan.');
+      if (!confirm('Reset semua 4 akaun peranan ke lalai?')) return;
       ensureAssignedRoleUsers();
-      ASSIGNED_ROLE_ACCOUNTS.forEach(meta => {
-        const target = state.users.find(u => u.id === meta.id);
-        if (target) { target.username = meta.defaultUsername; target.passwordHash = meta.defaultPassword; target.name = meta.name; target.role = meta.role; }
-      });
-      addAudit('Admin reset semua 4 akaun peranan ke nilai lalai');
-      showToast('Semua 4 akaun peranan berjaya direset ke lalai.');
-      renderApp();
+      ASSIGNED_ROLE_ACCOUNTS.forEach(meta => { const t = state.users.find(u => u.id === meta.id); if (t) { t.username = meta.defaultUsername; t.passwordHash = meta.defaultPassword; t.name = meta.name; t.role = meta.role; } });
+      addAudit('Admin reset semua 4 akaun peranan ke lalai'); showToast('Semua 4 akaun direset.'); renderApp();
     }
-
     function exportAuditJson() {
-      const payload = { exportedAt: new Date().toISOString(), total: state.audit.length, audit: state.audit };
-      downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), 'SIPK-KENT_audit_log.json');
+      downloadBlob(new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), total: state.audit.length, audit: state.audit }, null, 2)], { type: 'application/json' }), 'SIPK-KENT_audit_log.json');
       addAudit('Eksport Log Audit Keselamatan (JSON)');
-      renderApp();
     }
-
     function resetAuditLog() {
-      const u = currentUser();
-      if (!u || u.role !== 'admin') return showToast('Hanya Admin Sistem boleh mereset log audit keselamatan.');
-      if (!confirm('Padam semua rekod log audit keselamatan sedia ada?')) return;
-      state.audit = [];
-      addAudit('Reset Log Audit Keselamatan oleh Admin Sistem');
-      showToast('Log audit keselamatan telah direset.');
-      renderApp();
+      const u = currentUser(); if (!u || u.role !== 'admin') return showToast('Hanya Admin Sistem dibenarkan.');
+      if (!confirm('Kosongkan paparan log audit tempatan? (Rekod di Supabase audit_logs kekal selamat)')) return;
+      state.audit = []; saveState(); showToast('Paparan log audit dikosongkan.'); renderApp();
     }
 
     function isYearlyFeeUnit(unitKey) { return unitKey === 'akrab'; }
     function defaultFeePeriod(unitKey) {
       const now = new Date();
-      const yyyy = String(now.getFullYear());
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      return isYearlyFeeUnit(unitKey) ? yyyy : `${yyyy}-${mm}`;
+      return isYearlyFeeUnit(unitKey) ? String(now.getFullYear()) : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     }
     function syncFeePeriodInput() {
-      const el = document.getElementById('feePeriodInput');
-      if (!el) return;
+      const el = document.getElementById('feePeriodInput'); if (!el) return;
       const yearly = isYearlyFeeUnit(state.activeUnit);
       const nextType = yearly ? 'number' : 'month';
       if (el.type !== nextType) el.type = nextType;
-      if (yearly) {
-        el.min = '2020'; el.max = '2099'; el.placeholder = 'Tahun (YYYY)';
-        if (!/^\d{4}$/.test(el.value)) el.value = defaultFeePeriod(state.activeUnit);
-      } else {
-        el.removeAttribute('min'); el.removeAttribute('max'); el.placeholder = 'Bulan (YYYY-MM)';
-        if (!/^\d{4}-\d{2}$/.test(el.value)) el.value = defaultFeePeriod(state.activeUnit);
-      }
-      document.getElementById('feeCycleLabel').textContent = yearly
-        ? `Kitaran Yuran: Tahunan (${el.value})`
-        : `Kitaran Yuran: Bulanan (${el.value})`;
+      if (yearly) { el.min = '2020'; el.max = '2099'; if (!/^\d{4}$/.test(el.value)) el.value = defaultFeePeriod(state.activeUnit); }
+      else { el.removeAttribute('min'); el.removeAttribute('max'); if (!/^\d{4}-\d{2}$/.test(el.value)) el.value = defaultFeePeriod(state.activeUnit); }
+      document.getElementById('feeCycleLabel').textContent = yearly ? `Kitaran Yuran: Tahunan (${el.value})` : `Kitaran Yuran: Bulanan (${el.value})`;
     }
     function isMemberPaid(member, unitKey, period) { return Boolean((member.fees || {})[period]); }
 
     function applyDetailSectionVisibility() {
       const showAll = activeDetailSection === 'all';
-      const sections = ['sec-members', 'sec-finance', 'sec-org', 'sec-calendar', 'sec-opr', 'sec-docs', 'sec-services', 'sec-annual-audit'];
-      sections.forEach(id => {
+      ['sec-members', 'sec-finance', 'sec-org', 'sec-calendar', 'sec-opr', 'sec-docs', 'sec-services', 'sec-annual-audit'].forEach(id => {
         const el = document.getElementById(id);
-        if (!el) return;
-        el.classList.toggle('hidden', !showAll && activeDetailSection !== id);
+        if (el) el.classList.toggle('hidden', !showAll && activeDetailSection !== id);
       });
       const wrap = document.getElementById('sec-org-cal-wrap');
       if (wrap) {
@@ -1158,41 +964,25 @@
       if (activeDetailSection === 'sec-annual-audit' || showAll) renderAnnualAuditReport();
     }
 
-    function openUnitDashboard(unitKey) {
-      const u = currentUser();
-      if (!canAccessUnit(u, unitKey)) return showToast('Akses dashboard unit ini dihadkan mengikut peranan anda.');
-      state.activeUnit = unitKey;
-      viewMode = 'grid';
-      activeDetailSection = 'all';
-      const periodEl = document.getElementById('feePeriodInput');
-      if (periodEl) periodEl.value = defaultFeePeriod(unitKey);
-      saveState();
-      renderApp();
+    async function openUnitDashboard(unitKey) {
+      const u = currentUser(); if (!canAccessUnit(u, unitKey)) return showToast('Akses dashboard unit ini dihadkan.');
+      state.activeUnit = unitKey; viewMode = 'grid'; activeDetailSection = 'all';
+      const periodEl = document.getElementById('feePeriodInput'); if (periodEl) periodEl.value = defaultFeePeriod(unitKey);
+      await syncUnitFromSupabase(unitKey);
+      saveState(); renderApp();
     }
-
-    function openUnitModule(unitKey, sectionId, feeFilter = null) {
-      const u = currentUser();
-      if (!canAccessUnit(u, unitKey)) return showToast('Akses dashboard unit ini dihadkan mengikut peranan anda.');
+    async function openUnitModule(unitKey, sectionId, feeFilter = null) {
+      const u = currentUser(); if (!canAccessUnit(u, unitKey)) return showToast('Akses dashboard unit ini dihadkan.');
       state.activeUnit = unitKey;
-      const periodEl = document.getElementById('feePeriodInput');
-      if (periodEl) periodEl.value = defaultFeePeriod(unitKey);
-      if (feeFilter) {
-        const sel = document.getElementById('feeStatusFilter');
-        if (sel) sel.value = feeFilter;
-      }
-      activeDetailSection = sectionId || 'all';
-      viewMode = 'detail';
-      saveState();
-      renderApp();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      const periodEl = document.getElementById('feePeriodInput'); if (periodEl) periodEl.value = defaultFeePeriod(unitKey);
+      if (feeFilter) { const sel = document.getElementById('feeStatusFilter'); if (sel) sel.value = feeFilter; }
+      activeDetailSection = sectionId || 'all'; viewMode = 'detail';
+      await syncUnitFromSupabase(unitKey);
+      saveState(); renderApp(); window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-
     function switchViewMode(mode, sectionId = null, feeFilter = null) {
       viewMode = mode;
-      if (feeFilter) {
-        const sel = document.getElementById('feeStatusFilter');
-        if (sel) sel.value = feeFilter;
-      }
+      if (feeFilter) { const sel = document.getElementById('feeStatusFilter'); if (sel) sel.value = feeFilter; }
       if (mode === 'detail') activeDetailSection = sectionId || 'all';
       renderApp();
       if (mode === 'detail') window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1208,62 +998,22 @@
         { label: 'Modul Perkhidmatan', fn: `openUnitModule('${key}','sec-services')` },
         { label: 'Laporan dan Audit', fn: `openUnitModule('${key}','sec-annual-audit')` }
       ];
-
       const cards = [
         { key: 'upsk', title: 'DASHBOARD UPSK', desc: 'Unit Psikologi & Kaunseling', modules: unitModules('upsk'), icon: 'heart-handshake', bg: 'bg-sky-100 text-sky-900', allowed: canAccessUnit(user, 'upsk'), onClick: "openUnitDashboard('upsk')" },
         { key: 'akrab', title: 'DASHBOARD AKRAB', desc: 'Rakan Pembimbing Perkhidmatan Awam', modules: unitModules('akrab'), icon: 'users', bg: 'bg-emerald-100 text-emerald-900', allowed: canAccessUnit(user, 'akrab'), onClick: "openUnitDashboard('akrab')" },
         { key: 'prsd', title: 'DASHBOARD PRSD', desc: 'Pembimbing Rakan Siswa Pendidik', modules: unitModules('prsd'), icon: 'graduation-cap', bg: 'bg-indigo-100 text-indigo-900', allowed: canAccessUnit(user, 'prsd'), onClick: "openUnitDashboard('prsd')" },
-        {
-          key: 'accounts',
-          title: 'PENTADBIRAN SISTEM',
-          desc: 'Akaun, Kata Laluan & Audit',
-          modules: [
-            { label: 'Tukar ID & Kata Laluan', fn: "switchViewMode('accounts')" },
-            { label: 'Log Audit Keselamatan', fn: "switchViewMode('accounts')" },
-            { label: 'Senarai Akaun Berdaftar', fn: "switchViewMode('accounts')" },
-            { label: 'Eksport Backup JSON', fn: 'exportUnitJson()' }
-          ],
-          icon: 'shield-check',
-          bg: 'bg-amber-100 text-amber-900',
-          allowed: true,
-          onClick: "switchViewMode('accounts')"
-        }
+        { key: 'accounts', title: 'PENTADBIRAN SISTEM', desc: 'Akaun, Kata Laluan & Audit', modules: [{ label: 'Tukar ID & Kata Laluan', fn: "switchViewMode('accounts')" }, { label: 'Log Audit Keselamatan', fn: "switchViewMode('accounts')" }, { label: 'Eksport Backup JSON', fn: 'exportUnitJson()' }], icon: 'shield-check', bg: 'bg-amber-100 text-amber-900', allowed: true, onClick: "switchViewMode('accounts')" }
       ];
-
       document.getElementById('mainHubGrid').innerHTML = cards.map(c => `
         <div class="hub-tile ${c.allowed ? '' : 'is-disabled opacity-45'}">
           <div>
             <div class="flex items-start justify-between gap-2">
-              <div>
-                <button type="button" ${c.allowed ? `onclick="${c.onClick}"` : 'disabled'} class="block text-left text-base font-extrabold uppercase tracking-wide text-portal ${c.allowed ? 'hover:underline cursor-pointer' : 'cursor-not-allowed'}">${c.title}</button>
-                <p class="text-xs text-slate-600 mt-0.5">${c.desc}</p>
-              </div>
-              <div class="portal-icon ${c.bg}">
-                <i data-lucide="${c.icon}" class="w-6 h-6"></i>
-              </div>
+              <div><button type="button" ${c.allowed ? `onclick="${c.onClick}"` : 'disabled'} class="block text-left text-base font-extrabold uppercase tracking-wide text-portal ${c.allowed ? 'hover:underline cursor-pointer' : 'cursor-not-allowed'}">${c.title}</button><p class="text-xs text-slate-600 mt-0.5">${c.desc}</p></div>
+              <div class="portal-icon ${c.bg}"><i data-lucide="${c.icon}" class="w-6 h-6"></i></div>
             </div>
-
-            <ul class="mt-4 pt-3 border-t border-slate-200/80 space-y-0.5">
-              ${c.modules.map(m => `
-                <li>
-                  <button type="button" ${c.allowed ? `onclick="${m.fn}"` : 'disabled'} class="hub-module-btn ${c.allowed ? 'cursor-pointer' : 'cursor-not-allowed'}">
-                    <span class="flex items-center gap-1.5">
-                      <span class="text-slate-400 text-xs">•</span>
-                      <span>${m.label}</span>
-                    </span>
-                  </button>
-                </li>
-              `).join('')}
-            </ul>
+            <ul class="mt-4 pt-3 border-t border-slate-200/80 space-y-0.5">${c.modules.map(m => `<li><button type="button" ${c.allowed ? `onclick="${m.fn}"` : 'disabled'} class="hub-module-btn ${c.allowed ? 'cursor-pointer' : 'cursor-not-allowed'}"><span class="flex items-center gap-1.5"><span class="text-slate-400 text-xs">•</span><span>${m.label}</span></span></button></li>`).join('')}</ul>
           </div>
-
-          <div class="mt-4 pt-2 border-t border-slate-200/70 flex items-center justify-between text-xs font-semibold">
-            <span class="text-slate-400">IPG Kampus Kent</span>
-            ${c.allowed
-              ? `<button type="button" onclick="${c.onClick}" class="text-blue-700 hover:underline cursor-pointer">Buka Dashboard →</button>`
-              : `<span class="text-slate-400">Akses Terhad</span>`
-            }
-          </div>
+          <div class="mt-4 pt-2 border-t border-slate-200/70 flex items-center justify-between text-xs font-semibold"><span class="text-slate-400">IPG Kampus Kent</span>${c.allowed ? `<button type="button" onclick="${c.onClick}" class="text-blue-700 hover:underline cursor-pointer">Buka Dashboard →</button>` : `<span class="text-slate-400">Akses Terhad</span>`}</div>
         </div>
       `).join('');
 
@@ -1271,20 +1021,10 @@
       const totalOpr = ['upsk', 'akrab', 'prsd'].reduce((s, k) => s + state.units[k].opr.length, 0);
       const totalDocs = ['upsk', 'akrab', 'prsd'].reduce((s, k) => s + state.units[k].docs.length, 0);
       document.getElementById('mainHubStrip').innerHTML = `
-        <div class="flex items-center justify-between md:border-r md:border-slate-200 md:pr-3">
-          <span>Jumlah Ahli Keseluruhan (3 Unit)</span>
-          <strong class="text-portal">${totalMembers} Ahli</strong>
-        </div>
-        <div class="flex items-center justify-between md:border-r md:border-slate-200 md:pr-3">
-          <span>Dokumentasi OPR & Fail Rasmi</span>
-          <strong class="text-portal">${totalOpr} OPR • ${totalDocs} Fail</strong>
-        </div>
-        <div class="flex items-center justify-between">
-          <span>Log Audit Aktif</span>
-          <strong class="text-portal">${state.audit.length} Rekod</strong>
-        </div>
+        <div class="flex items-center justify-between md:border-r md:border-slate-200 md:pr-3"><span>Jumlah Ahli Keseluruhan (3 Unit)</span><strong class="text-portal">${totalMembers} Ahli</strong></div>
+        <div class="flex items-center justify-between md:border-r md:border-slate-200 md:pr-3"><span>Dokumentasi OPR & Fail Rasmi</span><strong class="text-portal">${totalOpr} OPR • ${totalDocs} Fail</strong></div>
+        <div class="flex items-center justify-between"><span>Log Audit Aktif</span><strong class="text-portal">${state.audit.length} Rekod</strong></div>
       `;
-
       renderProgramAnalysis();
     }
 
@@ -1294,125 +1034,41 @@
       const unpaid = unit.members.length - paid;
       const cycleText = isYearlyFeeUnit(unitKey) ? `Tahunan (${period})` : `Bulanan (${period})`;
       const currentYear = String(new Date().getFullYear());
-
       const tiles = [
-        {
-          title: 'KEAHLIAN & YURAN', icon: 'users', bg: 'bg-sky-100 text-sky-900',
-          rows: [
-            { type: 'link', label: 'Tambah Ahli & Yuran', fn: 'openMemberModal()' },
-            { type: 'link', label: `Senarai Ahli Aktif (${unit.members.length})`, fn: "switchViewMode('detail','sec-members','all')" },
-            { type: 'link', label: `Ahli Sudah Bayar Yuran — ${cycleText} (${paid})`, fn: "switchViewMode('detail','sec-members','paid')" },
-            { type: 'link', label: `Ahli Belum Bayar Yuran — ${cycleText} (${unpaid})`, fn: "switchViewMode('detail','sec-members','unpaid')" }
-          ]
-        },
-        {
-          title: 'KEWANGAN & PERBELANJAAN', icon: 'wallet', bg: 'bg-emerald-100 text-emerald-900',
-          rows: [
-            { type: 'muted', label: `Kitaran Yuran: ${cycleText}` },
-            { type: 'link', label: `Penyata Perbelanjaan (${unit.finance.length})`, fn: "switchViewMode('detail','sec-finance')" },
-            { type: 'link', label: 'Tambah Rekod Kewangan', fn: 'openFinanceModal()' },
-            { type: 'link', label: 'Eksport CSV Kewangan', fn: 'exportFinanceCsv()' }
-          ]
-        },
-        {
-          title: 'CARTA ORGANISASI', icon: 'network', bg: 'bg-indigo-100 text-indigo-900',
-          rows: [
-            { type: 'link', label: `Senarai Jawatan (${unit.org.length})`, fn: "switchViewMode('detail','sec-org')" },
-            { type: 'link', label: 'Tambah Jawatan Carta Organisasi', fn: 'openOrgModal()' }
-          ]
-        },
-        {
-          title: 'TAKWIM TAHUNAN', icon: 'calendar-days', bg: 'bg-amber-100 text-amber-900',
-          rows: [
-            { type: 'link', label: `Senarai Program (${unit.calendar.length})`, fn: "switchViewMode('detail','sec-calendar')" },
-            { type: 'link', label: 'Tambah Program Takwim', fn: 'openCalendarModal()' }
-          ]
-        },
-        {
-          title: 'OPR & DOKUMENTASI', icon: 'clipboard-check', bg: 'bg-purple-100 text-purple-900',
-          rows: [
-            { type: 'link', label: `Dokumentasi Bergambar & OPR (${unit.opr.length})`, fn: "switchViewMode('detail','sec-opr')" },
-            { type: 'link', label: 'Muat Naik Gambar & OPR', fn: 'openOprModal()' },
-            { type: 'link', label: `Kertas Cadangan & Minit (${unit.docs.length})`, fn: "switchViewMode('detail','sec-docs')" }
-          ]
-        },
-        {
-          title: 'LAPORAN & AUDIT', icon: 'bar-chart-3', bg: 'bg-rose-100 text-rose-900',
-          rows: [
-            { type: 'link', label: `Pelaporan Tahunan Automatik (${currentYear})`, fn: "switchViewMode('detail','sec-annual-audit')" },
-            { type: 'link', label: 'Muat Turun CSV Tahunan', fn: 'exportAnnualReportCsv()' },
-            { type: 'link', label: 'Muat Turun Laporan Tahunan (HTML)', fn: 'downloadAnnualReportHtml()' },
-            { type: 'link', label: 'Eksport CSV Ahli & Status Yuran', fn: 'exportMembersCsv()' },
-            { type: 'link', label: 'Backup JSON Unit', fn: 'exportUnitJson()' },
-            { type: 'link', label: `Log Audit Keselamatan (${state.audit.length})`, fn: "switchViewMode('accounts')" }
-          ]
-        },
-        {
-          title: 'MODUL PERKHIDMATAN', icon: 'book-open', bg: 'bg-teal-100 text-teal-900',
-          rows: [
-            { type: 'link', label: `Senarai Panduan Perkhidmatan (${unit.services.length})`, fn: "switchViewMode('detail','sec-services')" },
-            { type: 'link', label: 'Tambah Modul Perkhidmatan', fn: 'openServiceModal()' }
-          ]
-        }
+        { title: 'KEAHLIAN & YURAN', icon: 'users', bg: 'bg-sky-100 text-sky-900', rows: [{ type: 'link', label: 'Tambah Ahli & Yuran', fn: 'openMemberModal()' }, { type: 'link', label: `Senarai Ahli Aktif (${unit.members.length})`, fn: "switchViewMode('detail','sec-members','all')" }, { type: 'link', label: `Ahli Sudah Bayar Yuran — ${cycleText} (${paid})`, fn: "switchViewMode('detail','sec-members','paid')" }, { type: 'link', label: `Ahli Belum Bayar Yuran — ${cycleText} (${unpaid})`, fn: "switchViewMode('detail','sec-members','unpaid')" }] },
+        { title: 'KEWANGAN & PERBELANJAAN', icon: 'wallet', bg: 'bg-emerald-100 text-emerald-900', rows: [{ type: 'muted', label: `Kitaran Yuran: ${cycleText}` }, { type: 'link', label: `Penyata Perbelanjaan (${unit.finance.length})`, fn: "switchViewMode('detail','sec-finance')" }, { type: 'link', label: 'Tambah Rekod Kewangan', fn: 'openFinanceModal()' }, { type: 'link', label: 'Eksport CSV Kewangan', fn: 'exportFinanceCsv()' }] },
+        { title: 'CARTA ORGANISASI', icon: 'network', bg: 'bg-indigo-100 text-indigo-900', rows: [{ type: 'link', label: `Senarai Jawatan (${unit.org.length})`, fn: "switchViewMode('detail','sec-org')" }, { type: 'link', label: 'Tambah Jawatan Carta Organisasi', fn: 'openOrgModal()' }] },
+        { title: 'TAKWIM TAHUNAN', icon: 'calendar-days', bg: 'bg-amber-100 text-amber-900', rows: [{ type: 'link', label: `Senarai Program (${unit.calendar.length})`, fn: "switchViewMode('detail','sec-calendar')" }, { type: 'link', label: 'Tambah Program Takwim', fn: 'openCalendarModal()' }] },
+        { title: 'OPR & DOKUMENTASI', icon: 'clipboard-check', bg: 'bg-purple-100 text-purple-900', rows: [{ type: 'link', label: `Dokumentasi Bergambar & OPR (${unit.opr.length})`, fn: "switchViewMode('detail','sec-opr')" }, { type: 'link', label: 'Muat Naik Gambar & OPR', fn: 'openOprModal()' }, { type: 'link', label: `Kertas Cadangan & Minit (${unit.docs.length})`, fn: "switchViewMode('detail','sec-docs')" }] },
+        { title: 'LAPORAN & AUDIT', icon: 'bar-chart-3', bg: 'bg-rose-100 text-rose-900', rows: [{ type: 'link', label: `Pelaporan Tahunan Automatik (${currentYear})`, fn: "switchViewMode('detail','sec-annual-audit')" }, { type: 'link', label: 'Muat Turun CSV Tahunan', fn: 'exportAnnualReportCsv()' }, { type: 'link', label: 'Muat Turun Laporan Tahunan (HTML)', fn: 'downloadAnnualReportHtml()' }, { type: 'link', label: 'Eksport CSV Ahli & Status Yuran', fn: 'exportMembersCsv()' }, { type: 'link', label: 'Backup JSON Unit', fn: 'exportUnitJson()' }, { type: 'link', label: `Log Audit Keselamatan (${state.audit.length})`, fn: "switchViewMode('accounts')" }] },
+        { title: 'MODUL PERKHIDMATAN', icon: 'book-open', bg: 'bg-teal-100 text-teal-900', rows: [{ type: 'link', label: `Senarai Panduan Perkhidmatan (${unit.services.length})`, fn: "switchViewMode('detail','sec-services')" }, { type: 'link', label: 'Tambah Modul Perkhidmatan', fn: 'openServiceModal()' }] }
       ];
-
-      document.getElementById('portalGrid').innerHTML = tiles.map(t => `
-        <div class="portal-tile">
-          <div class="flex items-start justify-between gap-3">
-            <h3 class="text-sm font-extrabold uppercase tracking-wide text-portal leading-snug">${t.title}</h3>
-            <div class="portal-icon ${t.bg}">
-              <i data-lucide="${t.icon}" class="w-7 h-7"></i>
-            </div>
-          </div>
-          <ul class="mt-3 space-y-1">
-            ${t.rows.map(r => r.type === 'link'
-              ? `<li class="flex items-start gap-1.5"><span class="text-slate-500 text-xs mt-1">•</span><button type="button" class="portal-link" onclick="${r.fn}">${r.label}</button></li>`
-              : `<li class="flex items-start gap-1.5"><span class="text-slate-400 text-xs mt-1">▸</span><span class="portal-muted">${r.label}</span></li>`
-            ).join('')}
-          </ul>
-        </div>
-      `).join('');
+      document.getElementById('portalGrid').innerHTML = tiles.map(t => `<div class="portal-tile"><div class="flex items-start justify-between gap-3"><h3 class="text-sm font-extrabold uppercase tracking-wide text-portal leading-snug">${t.title}</h3><div class="portal-icon ${t.bg}"><i data-lucide="${t.icon}" class="w-7 h-7"></i></div></div><ul class="mt-3 space-y-1">${t.rows.map(r => r.type === 'link' ? `<li class="flex items-start gap-1.5"><span class="text-slate-500 text-xs mt-1">•</span><button type="button" class="portal-link" onclick="${r.fn}">${r.label}</button></li>` : `<li class="flex items-start gap-1.5"><span class="text-slate-400 text-xs mt-1">▸</span><span class="portal-muted">${r.label}</span></li>`).join('')}</ul></div>`).join('');
     }
 
     function downloadBlob(blob, filename) {
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      const a = document.createElement('a'); a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
-
     function exportFinanceCsv() {
-      const unitKey = state.activeUnit;
-      const rows = state.units[unitKey]?.finance || [];
-      const lines = [
-        'Tarikh,Butiran,Jenis,Jumlah (RM)',
-        ...rows.map(f => [f.date, `"${String(f.desc || '').replace(/"/g, '""')}"`, f.type === 'income' ? 'Pendapatan' : 'Perbelanjaan', Number(f.amount || 0).toFixed(2)].join(','))
-      ];
+      const unitKey = state.activeUnit; const rows = state.units[unitKey]?.finance || [];
+      const lines = ['Tarikh,Butiran,Jenis,Jumlah (RM)', ...rows.map(f => [f.date, `"${String(f.desc || '').replace(/"/g, '""')}"`, f.type === 'income' ? 'Pendapatan' : 'Perbelanjaan', Number(f.amount || 0).toFixed(2)].join(','))];
       downloadBlob(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), `SIPK-KENT_${unitKey}_kewangan.csv`);
-      addAudit(`Eksport CSV kewangan (${unitKey.toUpperCase()})`);
+      addAudit(`Eksport CSV kewangan (${unitKey.toUpperCase()})`, unitKey);
     }
-
     function exportMembersCsv() {
-      const unitKey = state.activeUnit;
-      const period = document.getElementById('feePeriodInput')?.value || defaultFeePeriod(unitKey);
+      const unitKey = state.activeUnit; const period = document.getElementById('feePeriodInput')?.value || defaultFeePeriod(unitKey);
       const rows = state.units[unitKey]?.members || [];
-      const lines = [
-        'Nama,Jawatan / Peranan,Status Ahli,Kitaran Yuran,Tempoh,Status Yuran',
-        ...rows.map(m => [`"${String(m.name || '').replace(/"/g, '""')}"`, `"${String(m.role || '').replace(/"/g, '""')}"`, m.status || 'Aktif', isYearlyFeeUnit(unitKey) ? 'Tahunan' : 'Bulanan', period, isMemberPaid(m, unitKey, period) ? 'Sudah Bayar' : 'Belum Bayar'].join(','))
-      ];
+      const lines = ['Nama,Jawatan / Peranan,Status Ahli,Kitaran Yuran,Tempoh,Status Yuran', ...rows.map(m => [`"${String(m.name || '').replace(/"/g, '""')}"`, `"${String(m.role || '').replace(/"/g, '""')}"`, m.status || 'Aktif', isYearlyFeeUnit(unitKey) ? 'Tahunan' : 'Bulanan', period, isMemberPaid(m, unitKey, period) ? 'Sudah Bayar' : 'Belum Bayar'].join(','))];
       downloadBlob(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), `SIPK-KENT_${unitKey}_ahli_yuran.csv`);
-      addAudit(`Eksport CSV ahli & yuran (${unitKey.toUpperCase()}, ${period})`);
+      addAudit(`Eksport CSV ahli & yuran (${unitKey.toUpperCase()}, ${period})`, unitKey);
     }
-
     function exportUnitJson() {
       const unitKey = state.activeUnit;
-      const payload = { exportedAt: new Date().toISOString(), unit: unitKey, data: state.units[unitKey] };
-      downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), `SIPK-KENT_${unitKey}_backup.json`);
-      addAudit(`Backup JSON unit (${unitKey.toUpperCase()})`);
+      downloadBlob(new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), unit: unitKey, data: state.units[unitKey] }, null, 2)], { type: 'application/json' }), `SIPK-KENT_${unitKey}_backup.json`);
+      addAudit(`Backup JSON unit (${unitKey.toUpperCase()})`, unitKey);
     }
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -1424,15 +1080,16 @@
 
       if (id.includes('@')) {
         try {
-          const session = await sipkLoginAuth(id, pass);
-          let found = state.users.find(u => u.username === id || u.email === id);
-          if (!found) {
-            found = { id: session.user.id, username: id, email: id, name: session.user.email || 'HARRY JADE VICTOR', role: 'admin' };
-            state.users.push(found);
+          await sipkLoginAuth(id, pass);
+          const profile = await loadSupabaseSessionAndProfile();
+          if (!profile) {
+            err.textContent = 'Profil pengguna tidak dijumpai atau tidak aktif dalam user_profiles.';
+            err.classList.remove('hidden');
+            return;
           }
-          state.sessionUserId = found.id;
           viewMode = 'main';
-          addAudit('Log masuk Supabase Auth ke SIPK KENT');
+          await syncAllFromSupabase(false);
+          await addAudit('Log masuk Supabase Auth ke SIPK KENT');
           renderApp();
           return;
         } catch (authErr) {
@@ -1444,135 +1101,132 @@
 
       const found = state.users.find(u => u.username === id && u.passwordHash === pass);
       if (!found) { err.textContent = 'ID Pengguna atau Kata Laluan tidak sah.'; err.classList.remove('hidden'); return; }
-      state.sessionUserId = found.id;
+      supabaseReady = false; authUserId = null; state.sessionUserId = found.id;
       if (found.role === 'prsd' || found.role === 'akrab') state.activeUnit = found.role;
       viewMode = 'main';
-      addAudit('Log masuk ke SIPK KENT');
+      await addAudit('Log masuk (mod lokal) ke SIPK KENT');
       renderApp();
     });
 
     document.getElementById('logoutBtn').addEventListener('click', async () => {
-      addAudit('Log keluar daripada SIPK KENT');
+      await addAudit('Log keluar daripada SIPK KENT');
       try { await sb.auth.signOut(); } catch {}
-      state.sessionUserId = null;
-      saveState();
-      renderApp();
+      supabaseReady = false; authUserId = null; state.sessionUserId = null;
+      saveState(); renderApp();
     });
 
-    document.getElementById('changeCredForm').addEventListener('submit', (e) => {
+    document.getElementById('changeCredForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const u = currentUser();
-      if (!u) return;
+      const u = currentUser(); if (!u) return;
       u.username = document.getElementById('newUserId').value.trim();
       u.passwordHash = document.getElementById('newPassword').value;
-      addAudit(`Mengemaskini ID/kata laluan sendiri (${u.username})`);
-      e.target.reset();
-      showToast('ID dan kata laluan berjaya dikemaskini.');
-      renderApp();
+      await addAudit(`Mengemaskini ID/kata laluan sendiri (${u.username})`);
+      e.target.reset(); showToast('ID dan kata laluan berjaya dikemaskini.'); renderApp();
     });
 
     let modalSaveHandler = null;
-    function openModal(title, html, onSave) {
-      document.getElementById('modalTitle').textContent = title;
-      document.getElementById('modalBody').innerHTML = html;
-      modalSaveHandler = onSave;
-      document.getElementById('modalBackdrop').classList.remove('hidden');
-    }
+    function openModal(title, html, onSave) { document.getElementById('modalTitle').textContent = title; document.getElementById('modalBody').innerHTML = html; modalSaveHandler = onSave; document.getElementById('modalBackdrop').classList.remove('hidden'); }
     function closeModal() { document.getElementById('modalBackdrop').classList.add('hidden'); modalSaveHandler = null; }
     document.getElementById('modalSaveBtn').addEventListener('click', () => { if (modalSaveHandler) modalSaveHandler(); });
 
     function openFinanceModal(editId = null) {
-      const u = currentUser();
-      if (!u) return showToast('Sila log masuk terlebih dahulu untuk mengurus rekod kewangan.');
-      const unit = state.units[state.activeUnit];
+      const u = currentUser(); if (!u) return showToast('Sila log masuk terlebih dahulu.');
+      const unitKey = state.activeUnit; const unit = state.units[unitKey];
       const existing = editId ? unit.finance.find(f => f.id === editId) : null;
       openModal(existing ? 'Kemaskini Rekod Kewangan' : 'Tambah Rekod Kewangan', `
         <input id="finDate" type="date" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.date || new Date().toISOString().slice(0,10))}" />
         <input id="finDesc" type="text" placeholder="Butiran transaksi" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.desc || '')}" />
-        <select id="finType" class="w-full border rounded px-3 py-2">
-          <option value="income" ${(existing?.type || 'income') === 'income' ? 'selected' : ''}>Peruntukan / Pendapatan</option>
-          <option value="expense" ${existing?.type === 'expense' ? 'selected' : ''}>Perbelanjaan</option>
-        </select>
+        <select id="finType" class="w-full border rounded px-3 py-2"><option value="income" ${(existing?.type || 'income') === 'income' ? 'selected' : ''}>Peruntukan / Pendapatan</option><option value="expense" ${existing?.type === 'expense' ? 'selected' : ''}>Perbelanjaan</option></select>
         <input id="finAmount" type="number" step="0.01" min="0" placeholder="Jumlah (RM)" class="w-full border rounded px-3 py-2" value="${existing ? Number(existing.amount) : ''}" />
-      `, () => {
-        const desc = document.getElementById('finDesc').value.trim();
-        const amount = parseFloat(document.getElementById('finAmount').value);
-        const date = document.getElementById('finDate').value;
-        const type = document.getElementById('finType').value;
+      `, async () => {
+        const desc = document.getElementById('finDesc').value.trim(); const amount = parseFloat(document.getElementById('finAmount').value);
+        const date = document.getElementById('finDate').value; const type = document.getElementById('finType').value;
         if (!desc || isNaN(amount) || amount <= 0) return showToast('Sila isi butiran dan jumlah yang sah.');
-        if (existing) { existing.date = date; existing.desc = desc; existing.type = type; existing.amount = amount; addAudit(`Kemaskini rekod kewangan (${state.activeUnit.toUpperCase()}): ${desc}`); }
-        else { unit.finance.unshift({ id: crypto.randomUUID(), date, desc, type, amount }); addAudit(`Tambah rekod kewangan (${state.activeUnit.toUpperCase()}): ${desc}`); }
-        closeModal(); renderApp();
+        try {
+          if (supabaseReady) {
+            if (existing?.id) await sb.from('unit_finance').update({ tx_date: date, description: desc, tx_type: type, amount }).eq('id', existing.id);
+            else await sb.from('unit_finance').insert({ unit_key: unitKey, tx_date: date, description: desc, tx_type: type, amount, created_by: authUserId });
+            await syncUnitFromSupabase(unitKey);
+          } else {
+            if (existing) { existing.date = date; existing.desc = desc; existing.type = type; existing.amount = amount; }
+            else unit.finance.unshift({ id: crypto.randomUUID(), date, desc, type, amount });
+            saveState();
+          }
+          await addAudit(`${existing ? 'Kemaskini' : 'Tambah'} rekod kewangan (${unitKey.toUpperCase()}): ${desc}`, unitKey);
+          closeModal(); renderApp();
+        } catch (err) { showToast('Ralat simpan kewangan: ' + (err.message || err)); }
       });
     }
-
-    function deleteFinance(id) {
-      const u = currentUser();
-      if (!u) return showToast('Sila log masuk terlebih dahulu untuk memadam rekod kewangan.');
-      const unit = state.units[state.activeUnit];
+    async function deleteFinance(id) {
+      const u = currentUser(); if (!u) return showToast('Sila log masuk terlebih dahulu.');
+      const unitKey = state.activeUnit; const unit = state.units[unitKey];
       const target = unit.finance.find(f => f.id === id);
       if (!target || !confirm(`Padam rekod kewangan "${target.desc}"?`)) return;
-      unit.finance = unit.finance.filter(f => f.id !== id);
-      addAudit(`Padam rekod kewangan (${state.activeUnit.toUpperCase()}): ${target.desc}`); renderApp();
+      try {
+        if (supabaseReady && target.id) { await sb.from('unit_finance').delete().eq('id', target.id); await syncUnitFromSupabase(unitKey); }
+        else { unit.finance = unit.finance.filter(f => f.id !== id); saveState(); }
+        await addAudit(`Padam rekod kewangan (${unitKey.toUpperCase()}): ${target.desc}`, unitKey); renderApp();
+      } catch (err) { showToast('Ralat padam: ' + (err.message || err)); }
     }
 
     function openMemberModal(editIdx = null) {
-      const unitKey = state.activeUnit;
-      const unit = state.units[unitKey];
+      const unitKey = state.activeUnit; const unit = state.units[unitKey];
       const existing = editIdx !== null ? unit.members[editIdx] : null;
       const period = document.getElementById('feePeriodInput')?.value || defaultFeePeriod(unitKey);
       const isPaid = existing ? isMemberPaid(existing, unitKey, period) : false;
       openModal(existing ? 'Kemaskini Ahli & Yuran' : 'Tambah Ahli Aktif', `
         <input id="memName" type="text" placeholder="Nama penuh ahli" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.name || '')}" />
         <input id="memRole" type="text" placeholder="Jawatan / Peranan" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.role || 'Ahli Aktif')}" />
-        <select id="memStatus" class="w-full border rounded px-3 py-2">
-          <option value="Aktif" ${(existing?.status || 'Aktif') === 'Aktif' ? 'selected' : ''}>Aktif</option>
-          <option value="Tidak Aktif" ${existing?.status === 'Tidak Aktif' ? 'selected' : ''}>Tidak Aktif</option>
-        </select>
-        <div class="border rounded p-3 bg-slate-50 space-y-2">
-          <div class="text-xs font-semibold text-slate-700">Yuran (${isYearlyFeeUnit(unitKey) ? 'Tahunan' : 'Bulanan'}) — ${escapeAttr(period)}</div>
-          <select id="memFeePaid" class="w-full border rounded px-3 py-2 bg-white">
-            <option value="paid" ${isPaid ? 'selected' : ''}>Sudah Bayar</option>
-            <option value="unpaid" ${!isPaid ? 'selected' : ''}>Belum Bayar</option>
-          </select>
-        </div>
-      `, () => {
-        const name = document.getElementById('memName').value.trim();
-        if (!name) return showToast('Sila masukkan nama ahli.');
+        <select id="memStatus" class="w-full border rounded px-3 py-2"><option value="Aktif" ${(existing?.status || 'Aktif') === 'Aktif' ? 'selected' : ''}>Aktif</option><option value="Tidak Aktif" ${existing?.status === 'Tidak Aktif' ? 'selected' : ''}>Tidak Aktif</option></select>
+        <div class="border rounded p-3 bg-slate-50 space-y-2"><div class="text-xs font-semibold text-slate-700">Yuran (${isYearlyFeeUnit(unitKey) ? 'Tahunan' : 'Bulanan'}) — ${escapeAttr(period)}</div><select id="memFeePaid" class="w-full border rounded px-3 py-2 bg-white"><option value="paid" ${isPaid ? 'selected' : ''}>Sudah Bayar</option><option value="unpaid" ${!isPaid ? 'selected' : ''}>Belum Bayar</option></select></div>
+      `, async () => {
+        const name = document.getElementById('memName').value.trim(); if (!name) return showToast('Sila masukkan nama ahli.');
         const fees = { ...(existing?.fees || {}) };
-        if (document.getElementById('memFeePaid').value === 'paid') fees[period] = { paidAt: new Date().toLocaleDateString('ms-MY') };
-        else delete fees[period];
-        const entry = { name, role: document.getElementById('memRole').value.trim() || 'Ahli Aktif', status: document.getElementById('memStatus').value, fees };
-        if (existing) { unit.members[editIdx] = entry; addAudit(`Kemaskini ahli & yuran ${name} (${unitKey.toUpperCase()}, ${period})`); }
-        else { unit.members.push(entry); addAudit(`Tambah ahli ${name} ke ${unitKey.toUpperCase()}`); }
-        closeModal(); renderApp();
+        if (document.getElementById('memFeePaid').value === 'paid') fees[period] = { paidAt: new Date().toLocaleDateString('ms-MY') }; else delete fees[period];
+        const role = document.getElementById('memRole').value.trim() || 'Ahli Aktif';
+        const status = document.getElementById('memStatus').value;
+        try {
+          if (supabaseReady) {
+            if (existing?.id) await sb.from('unit_members').update({ full_name: name, role_title: role, member_status: status, fees }).eq('id', existing.id);
+            else await sb.from('unit_members').insert({ unit_key: unitKey, full_name: name, role_title: role, member_status: status, fees, created_by: authUserId });
+            await syncUnitFromSupabase(unitKey);
+          } else {
+            const entry = { id: existing?.id || crypto.randomUUID(), name, role, status, fees };
+            if (existing) unit.members[editIdx] = entry; else unit.members.push(entry);
+            saveState();
+          }
+          await addAudit(`${existing ? 'Kemaskini' : 'Tambah'} ahli ${name} (${unitKey.toUpperCase()}, ${period})`, unitKey);
+          closeModal(); renderApp();
+        } catch (err) { showToast('Ralat simpan ahli: ' + (err.message || err)); }
       });
     }
-
-    function toggleMemberFee(idx) {
-      const unitKey = state.activeUnit;
-      const unit = state.units[unitKey];
-      const m = unit.members[idx];
-      if (!m) return;
+    async function toggleMemberFee(idx) {
+      const unitKey = state.activeUnit; const unit = state.units[unitKey]; const m = unit.members[idx]; if (!m) return;
       const period = document.getElementById('feePeriodInput')?.value || defaultFeePeriod(unitKey);
-      m.fees = { ...(m.fees || {}) };
-      if (m.fees[period]) { delete m.fees[period]; addAudit(`Tandakan yuran BELUM BAYAR: ${m.name} (${unitKey.toUpperCase()}, ${period})`); showToast(`Yuran ${period} ditandakan Belum Bayar.`); }
-      else { m.fees[period] = { paidAt: new Date().toLocaleDateString('ms-MY') }; addAudit(`Tandakan yuran SUDAH BAYAR: ${m.name} (${unitKey.toUpperCase()}, ${period})`); showToast(`Yuran ${period} ditandakan Sudah Bayar.`); }
-      saveState(); renderMembersOnly(); renderPortalGrid(unitKey, unit); lucide.createIcons();
+      const fees = { ...(m.fees || {}) };
+      const nextPaid = !fees[period];
+      if (nextPaid) fees[period] = { paidAt: new Date().toLocaleDateString('ms-MY') }; else delete fees[period];
+      try {
+        if (supabaseReady && m.id) { await sb.from('unit_members').update({ fees }).eq('id', m.id); await syncUnitFromSupabase(unitKey); }
+        else { m.fees = fees; saveState(); }
+        await addAudit(`Tandakan yuran ${nextPaid ? 'SUDAH BAYAR' : 'BELUM BAYAR'}: ${m.name} (${unitKey.toUpperCase()}, ${period})`, unitKey);
+        showToast(`Yuran ${period} ditandakan ${nextPaid ? 'Sudah Bayar' : 'Belum Bayar'}.`);
+        renderMembersOnly(); renderPortalGrid(unitKey, unit); lucide.createIcons();
+      } catch (err) { showToast('Ralat kemaskini yuran: ' + (err.message || err)); }
     }
-
-    function deleteMember(idx) {
-      const unit = state.units[state.activeUnit];
-      const removed = unit.members[idx];
-      if (!removed || !confirm(`Padam ahli "${removed.name}" daripada senarai?`)) return;
-      unit.members.splice(idx, 1);
-      addAudit(`Padam ahli ${removed.name} (${state.activeUnit.toUpperCase()})`); renderApp();
+    async function deleteMember(idx) {
+      const unitKey = state.activeUnit; const unit = state.units[unitKey]; const removed = unit.members[idx];
+      if (!removed || !confirm(`Padam ahli "${removed.name}"?`)) return;
+      try {
+        if (supabaseReady && removed.id) { await sb.from('unit_members').delete().eq('id', removed.id); await syncUnitFromSupabase(unitKey); }
+        else { unit.members.splice(idx, 1); saveState(); }
+        await addAudit(`Padam ahli ${removed.name} (${unitKey.toUpperCase()})`, unitKey); renderApp();
+      } catch (err) { showToast('Ralat padam ahli: ' + (err.message || err)); }
     }
 
     function renderMembersOnly() {
       syncFeePeriodInput();
-      const unitKey = state.activeUnit;
-      const unit = state.units[unitKey];
+      const unitKey = state.activeUnit; const unit = state.units[unitKey];
       const period = document.getElementById('feePeriodInput')?.value || defaultFeePeriod(unitKey);
       const feeFilter = document.getElementById('feeStatusFilter')?.value || 'all';
       const q = (document.getElementById('memberSearch')?.value || '').trim().toLowerCase();
@@ -1588,94 +1242,136 @@
         return true;
       });
       document.getElementById('memberTableBody').innerHTML = filtered.length
-        ? filtered.map(({ m, idx, paid }) => `
-          <tr>
-            <td class="py-2 font-medium">${m.name}</td>
-            <td>${m.role}</td>
-            <td><span class="px-2 py-0.5 rounded text-xs ${m.status === 'Aktif' ? 'bg-slate-200 text-slate-800' : 'bg-slate-100 text-slate-500'}">${m.status}</span></td>
-            <td><button type="button" onclick="toggleMemberFee(${idx})" class="no-print px-2 py-0.5 rounded text-xs font-medium ${paid ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${paid ? 'Sudah Bayar' : 'Belum Bayar'}</button></td>
-            <td class="no-print text-right whitespace-nowrap space-x-2 text-xs"><button onclick="openMemberModal(${idx})" class="text-portal hover:underline">Edit</button><button onclick="deleteMember(${idx})" class="text-red-600 hover:underline">Padam</button></td>
-          </tr>`).join('')
+        ? filtered.map(({ m, idx, paid }) => `<tr><td class="py-2 font-medium">${m.name}</td><td>${m.role}</td><td><span class="px-2 py-0.5 rounded text-xs ${m.status === 'Aktif' ? 'bg-slate-200 text-slate-800' : 'bg-slate-100 text-slate-500'}">${m.status}</span></td><td><button type="button" onclick="toggleMemberFee(${idx})" class="no-print px-2 py-0.5 rounded text-xs font-medium ${paid ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${paid ? 'Sudah Bayar' : 'Belum Bayar'}</button></td><td class="no-print text-right whitespace-nowrap space-x-2 text-xs"><button onclick="openMemberModal(${idx})" class="text-portal hover:underline">Edit</button><button onclick="deleteMember(${idx})" class="text-red-600 hover:underline">Padam</button></td></tr>`).join('')
         : '<tr><td colspan="5" class="py-3 text-slate-500">Tiada ahli sepadan atau belum direkodkan.</td></tr>';
     }
 
     function openOrgModal(editIdx = null) {
-      const unit = state.units[state.activeUnit];
-      const existing = editIdx !== null ? unit.org[editIdx] : null;
+      const unitKey = state.activeUnit; const unit = state.units[unitKey]; const existing = editIdx !== null ? unit.org[editIdx] : null;
       openModal(existing ? 'Kemaskini Carta Organisasi' : 'Tambah Jawatan Carta Organisasi', `
         <input id="orgLevel" type="text" placeholder="Peringkat / Jawatan" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.level || '')}" />
         <input id="orgName" type="text" placeholder="Nama pegawai / penyandang" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.name || '')}" />
-      `, () => {
+      `, async () => {
         const level = document.getElementById('orgLevel').value.trim(); const name = document.getElementById('orgName').value.trim();
         if (!level || !name) return showToast('Sila lengkapkan peringkat jawatan dan nama.');
-        if (existing) unit.org[editIdx] = { level, name }; else unit.org.push({ level, name });
-        addAudit(`Kemaskini carta organisasi (${state.activeUnit.toUpperCase()}): ${level}`); closeModal(); renderApp();
+        try {
+          if (supabaseReady) {
+            if (existing?.id) await sb.from('unit_org').update({ level_title: level, holder_name: name }).eq('id', existing.id);
+            else await sb.from('unit_org').insert({ unit_key: unitKey, level_title: level, holder_name: name, sort_order: unit.org.length });
+            await syncUnitFromSupabase(unitKey);
+          } else {
+            if (existing) unit.org[editIdx] = { ...existing, level, name }; else unit.org.push({ id: crypto.randomUUID(), level, name });
+            saveState();
+          }
+          await addAudit(`Kemaskini carta organisasi (${unitKey.toUpperCase()}): ${level}`, unitKey); closeModal(); renderApp();
+        } catch (err) { showToast('Ralat carta: ' + (err.message || err)); }
       });
     }
-    function deleteOrg(idx) { const unit = state.units[state.activeUnit]; if (!unit.org[idx] || !confirm('Padam jawatan ini?')) return; unit.org.splice(idx, 1); addAudit(`Padam carta organisasi (${state.activeUnit.toUpperCase()})`); renderApp(); }
+    async function deleteOrg(idx) {
+      const unitKey = state.activeUnit; const unit = state.units[unitKey]; const item = unit.org[idx];
+      if (!item || !confirm('Padam jawatan ini?')) return;
+      if (supabaseReady && item.id) await sb.from('unit_org').delete().eq('id', item.id);
+      else unit.org.splice(idx, 1);
+      await syncUnitFromSupabase(unitKey); saveState(); await addAudit(`Padam carta organisasi (${unitKey.toUpperCase()})`, unitKey); renderApp();
+    }
 
     function openCalendarModal(editIdx = null) {
-      const unit = state.units[state.activeUnit];
-      const existing = editIdx !== null ? unit.calendar[editIdx] : null;
+      const unitKey = state.activeUnit; const unit = state.units[unitKey]; const existing = editIdx !== null ? unit.calendar[editIdx] : null;
       openModal(existing ? 'Kemaskini Program Takwim' : 'Tambah Program Takwim Tahunan', `
         <input id="calMonth" type="text" placeholder="Bulan / Tarikh (cth: 2026-03)" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.date || '')}" />
         <input id="calTitle" type="text" placeholder="Nama program / aktiviti" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.title || '')}" />
-      `, () => {
+      `, async () => {
         const date = document.getElementById('calMonth').value.trim(); const title = document.getElementById('calTitle').value.trim();
         if (!date || !title) return showToast('Sila lengkapkan bulan dan nama program.');
-        if (existing) unit.calendar[editIdx] = { date, title }; else unit.calendar.push({ date, title });
-        addAudit(`Kemaskini takwim (${state.activeUnit.toUpperCase()}): ${title}`); closeModal(); renderApp();
+        try {
+          if (supabaseReady) {
+            if (existing?.id) await sb.from('unit_calendar').update({ period_label: date, program_title: title }).eq('id', existing.id);
+            else await sb.from('unit_calendar').insert({ unit_key: unitKey, period_label: date, program_title: title, created_by: authUserId });
+            await syncUnitFromSupabase(unitKey);
+          } else {
+            if (existing) unit.calendar[editIdx] = { ...existing, date, title }; else unit.calendar.push({ id: crypto.randomUUID(), date, title });
+            saveState();
+          }
+          await addAudit(`Kemaskini takwim (${unitKey.toUpperCase()}): ${title}`, unitKey); closeModal(); renderApp();
+        } catch (err) { showToast('Ralat takwim: ' + (err.message || err)); }
       });
     }
-    function deleteCalendar(idx) { const unit = state.units[state.activeUnit]; if (!unit.calendar[idx] || !confirm('Padam program ini?')) return; unit.calendar.splice(idx, 1); addAudit(`Padam takwim (${state.activeUnit.toUpperCase()})`); renderApp(); }
+    async function deleteCalendar(idx) {
+      const unitKey = state.activeUnit; const unit = state.units[unitKey]; const item = unit.calendar[idx];
+      if (!item || !confirm('Padam program ini?')) return;
+      if (supabaseReady && item.id) await sb.from('unit_calendar').delete().eq('id', item.id);
+      else unit.calendar.splice(idx, 1);
+      await syncUnitFromSupabase(unitKey); saveState(); await addAudit(`Padam takwim (${unitKey.toUpperCase()})`, unitKey); renderApp();
+    }
 
     function openOprModal() {
+      const unitKey = state.activeUnit;
       openModal('Muat Naik Gambar & OPR', `
         <input id="oprTitle" type="text" placeholder="Tajuk aktiviti OPR" class="w-full border rounded px-3 py-2" />
         <textarea id="oprSummary" rows="3" placeholder="Ringkasan OPR" class="w-full border rounded px-3 py-2"></textarea>
         <input id="oprFile" type="file" accept="image/*" class="w-full border rounded px-3 py-2" />
       `, async () => {
         const file = document.getElementById('oprFile').files?.[0]; const title = document.getElementById('oprTitle').value.trim();
+        const summary = document.getElementById('oprSummary').value.trim() || '-';
         if (!file || !title) return showToast('Sila pilih gambar dan masukkan tajuk OPR.');
         try {
           showToast('Memuat naik gambar OPR ke Supabase...');
-          const storagePath = await sipkUploadDokumentasiOpr(state.activeUnit, file);
-          const signedUrl = await sipkSignedUrl('dokumentasi-opr', storagePath);
-          state.units[state.activeUnit].opr.unshift({ title, summary: document.getElementById('oprSummary').value.trim() || '-', storagePath, dataUrl: signedUrl, date: new Date().toLocaleDateString('ms-MY') });
-          addAudit(`Muat naik OPR (${state.activeUnit.toUpperCase()}): ${title}`); closeModal(); showToast('Gambar OPR berjaya disimpan ke Supabase.'); renderApp();
+          const storagePath = await sipkUploadDokumentasiOpr(unitKey, file);
+          if (supabaseReady) {
+            await sb.from('unit_opr').insert({ unit_key: unitKey, title, summary, storage_path: storagePath, created_by: authUserId });
+            await syncUnitFromSupabase(unitKey);
+          } else {
+            const signedUrl = await getOprSignedUrl(storagePath);
+            state.units[unitKey].opr.unshift({ id: crypto.randomUUID(), title, summary, storagePath, dataUrl: signedUrl, date: new Date().toISOString().slice(0, 10) });
+            saveState();
+          }
+          await addAudit(`Muat naik OPR (${unitKey.toUpperCase()}): ${title}`, unitKey);
+          closeModal(); showToast('Gambar OPR berjaya disimpan ke Supabase.'); renderApp();
         } catch (err) { showToast('Ralat muat naik OPR: ' + (err.message || err)); }
       });
     }
     async function deleteOpr(idx) {
-      const unit = state.units[state.activeUnit]; const item = unit.opr[idx]; if (!item || !confirm('Padam OPR ini?')) return;
-      try { if (item.storagePath) await sipkDeleteStorageFile('dokumentasi-opr', item.storagePath); } catch {}
-      unit.opr.splice(idx, 1); addAudit(`Padam OPR (${state.activeUnit.toUpperCase()}): ${item.title}`); renderApp();
+      const unitKey = state.activeUnit; const unit = state.units[unitKey]; const item = unit.opr[idx];
+      if (!item || !confirm('Padam OPR ini?')) return;
+      try { if (item.storagePath) { await sipkDeleteStorageFile('dokumentasi-opr', item.storagePath); oprUrlCache.delete(item.storagePath); } } catch {}
+      if (supabaseReady && item.id) await sb.from('unit_opr').delete().eq('id', item.id);
+      else unit.opr.splice(idx, 1);
+      await syncUnitFromSupabase(unitKey); saveState(); await addAudit(`Padam OPR (${unitKey.toUpperCase()}): ${item.title}`, unitKey); renderApp();
     }
 
     async function handleDocUpload(ev) {
       const file = ev.target.files?.[0]; if (!file) return;
-      const type = document.getElementById('docTypeSelect').value;
+      const unitKey = state.activeUnit; const type = document.getElementById('docTypeSelect').value;
       try {
         showToast(`Memuat naik ${type} ke Supabase...`);
-        const storagePath = await sipkUploadKertasKerja(state.activeUnit, file);
-        state.units[state.activeUnit].docs.unshift({ type, name: file.name, size: file.size, storagePath });
-        addAudit(`Muat naik ${type} (${state.activeUnit.toUpperCase()}): ${file.name}`); showToast(`${type} berjaya disimpan ke Supabase.`); renderApp();
+        const storagePath = await sipkUploadKertasKerja(unitKey, file);
+        if (supabaseReady) {
+          await sb.from('unit_docs').insert({ unit_key: unitKey, doc_type: type, file_name: file.name, file_size: file.size, storage_path: storagePath, created_by: authUserId });
+          await syncUnitFromSupabase(unitKey);
+        } else {
+          state.units[unitKey].docs.unshift({ id: crypto.randomUUID(), type, name: file.name, size: file.size, storagePath });
+          saveState();
+        }
+        await addAudit(`Muat naik ${type} (${unitKey.toUpperCase()}): ${file.name}`, unitKey);
+        showToast(`${type} berjaya disimpan ke Supabase.`); renderApp();
       } catch (err) { showToast('Ralat muat naik fail: ' + (err.message || err)); } finally { ev.target.value = ''; }
     }
     async function downloadDoc(idx) {
       const doc = state.units[state.activeUnit].docs[idx]; if (!doc) return;
-      try { const url = doc.storagePath ? await sipkSignedUrl('kertas-kerja', doc.storagePath) : doc.dataUrl; window.open(url, '_blank'); addAudit(`Muat turun fail: ${doc.name}`); renderApp(); }
+      try { const url = doc.storagePath ? await sipkSignedUrl('kertas-kerja', doc.storagePath) : doc.dataUrl; window.open(url, '_blank'); await addAudit(`Muat turun fail: ${doc.name}`, state.activeUnit); }
       catch (err) { showToast('Gagal menjana pautan fail: ' + (err.message || err)); }
     }
     async function deleteDoc(idx) {
-      const unit = state.units[state.activeUnit]; const doc = unit.docs[idx]; if (!doc || !confirm('Padam fail ini?')) return;
+      const unitKey = state.activeUnit; const unit = state.units[unitKey]; const doc = unit.docs[idx];
+      if (!doc || !confirm('Padam fail ini?')) return;
       try { if (doc.storagePath) await sipkDeleteStorageFile('kertas-kerja', doc.storagePath); } catch {}
-      unit.docs.splice(idx, 1); addAudit(`Padam fail (${state.activeUnit.toUpperCase()}): ${doc.name}`); renderApp();
+      if (supabaseReady && doc.id) await sb.from('unit_docs').delete().eq('id', doc.id);
+      else unit.docs.splice(idx, 1);
+      await syncUnitFromSupabase(unitKey); saveState(); await addAudit(`Padam fail (${unitKey.toUpperCase()}): ${doc.name}`, unitKey); renderApp();
     }
 
     function openServiceModal(editIdx = null) {
-      const unit = state.units[state.activeUnit];
-      const existing = editIdx !== null ? unit.services[editIdx] : null;
+      const unitKey = state.activeUnit; const unit = state.units[unitKey]; const existing = editIdx !== null ? unit.services[editIdx] : null;
       openModal(existing ? 'Kemaskini Modul Perkhidmatan' : 'Tambah Modul Perkhidmatan', `
         <input id="svcTitle" type="text" placeholder="Tajuk panduan / modul perkhidmatan" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.title || '')}" />
         <input id="svcCategory" type="text" placeholder="Kategori (cth: SOP, Borang, Garis Panduan)" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.category || 'Garis Panduan')}" />
@@ -1689,43 +1385,41 @@
         if (!title) return showToast('Sila masukkan tajuk modul perkhidmatan.');
         let storagePath = existing?.storagePath || ''; let fileName = existing?.fileName || '';
         if (file) {
-          try { showToast('Memuat naik fail modul perkhidmatan ke Supabase...'); storagePath = await sipkUploadKertasKerja(`${state.activeUnit}/modul-perkhidmatan`, file); fileName = file.name; }
+          try { showToast('Memuat naik fail modul perkhidmatan ke Supabase...'); storagePath = await sipkUploadKertasKerja(unitKey, file, 'modul-perkhidmatan'); fileName = file.name; }
           catch (err) { return showToast('Ralat muat naik fail: ' + (err.message || err)); }
         }
-        const item = { title, category, desc, fileName, storagePath, updatedAt: new Date().toLocaleDateString('ms-MY') };
-        if (existing) { unit.services[editIdx] = item; addAudit(`Kemaskini Modul Perkhidmatan (${state.activeUnit.toUpperCase()}): ${title}`); }
-        else { unit.services.unshift(item); addAudit(`Tambah Modul Perkhidmatan (${state.activeUnit.toUpperCase()}): ${title}`); }
-        closeModal(); renderApp();
+        try {
+          if (supabaseReady) {
+            if (existing?.id) await sb.from('unit_services').update({ title, category, description: desc, file_name: fileName || null, storage_path: storagePath || null, updated_at: new Date().toISOString() }).eq('id', existing.id);
+            else await sb.from('unit_services').insert({ unit_key: unitKey, title, category, description: desc, file_name: fileName || null, storage_path: storagePath || null, created_by: authUserId });
+            await syncUnitFromSupabase(unitKey);
+          } else {
+            const item = { id: existing?.id || crypto.randomUUID(), title, category, desc, fileName, storagePath, updatedAt: new Date().toLocaleDateString('ms-MY') };
+            if (existing) unit.services[editIdx] = item; else unit.services.unshift(item);
+            saveState();
+          }
+          await addAudit(`${existing ? 'Kemaskini' : 'Tambah'} Modul Perkhidmatan (${unitKey.toUpperCase()}): ${title}`, unitKey);
+          closeModal(); renderApp();
+        } catch (err) { showToast('Ralat simpan modul: ' + (err.message || err)); }
       });
     }
     async function downloadServiceFile(idx) {
-      const item = state.units[state.activeUnit].services[idx];
-      if (!item?.storagePath) return showToast('Tiada fail dilampirkan pada modul ini.');
-      try { const url = await sipkSignedUrl('kertas-kerja', item.storagePath); window.open(url, '_blank'); addAudit(`Muat turun fail Modul Perkhidmatan: ${item.title}`); renderApp(); }
+      const item = state.units[state.activeUnit].services[idx]; if (!item?.storagePath) return showToast('Tiada fail dilampirkan.');
+      try { const url = await sipkSignedUrl('kertas-kerja', item.storagePath); window.open(url, '_blank'); await addAudit(`Muat turun fail Modul Perkhidmatan: ${item.title}`, state.activeUnit); }
       catch (err) { showToast('Gagal menjana pautan fail: ' + (err.message || err)); }
     }
     async function deleteService(idx) {
-      const unit = state.units[state.activeUnit]; const item = unit.services[idx];
+      const unitKey = state.activeUnit; const unit = state.units[unitKey]; const item = unit.services[idx];
       if (!item || !confirm(`Padam modul perkhidmatan "${item.title}"?`)) return;
       try { if (item.storagePath) await sipkDeleteStorageFile('kertas-kerja', item.storagePath); } catch {}
-      unit.services.splice(idx, 1); addAudit(`Padam Modul Perkhidmatan (${state.activeUnit.toUpperCase()}): ${item.title}`); renderApp();
+      if (supabaseReady && item.id) await sb.from('unit_services').delete().eq('id', item.id);
+      else unit.services.splice(idx, 1);
+      await syncUnitFromSupabase(unitKey); saveState(); await addAudit(`Padam Modul Perkhidmatan (${unitKey.toUpperCase()}): ${item.title}`, unitKey); renderApp();
     }
     function renderServicesOnly() {
       const unit = state.units[state.activeUnit]; const box = document.getElementById('serviceList'); if (!box) return;
       box.innerHTML = unit.services.length
-        ? unit.services.map((s, i) => `
-            <div class="border p-4 bg-slate-50 flex flex-col justify-between gap-3">
-              <div>
-                <div class="text-[11px] font-bold uppercase text-portal">${escapeAttr(s.category)}</div>
-                <div class="font-bold text-slate-900 mt-0.5">${escapeAttr(s.title)}</div>
-                <p class="text-xs text-slate-600 mt-1">${escapeAttr(s.desc)}</p>
-                <div class="text-[11px] text-slate-400 mt-2">Kemaskini: ${escapeAttr(s.updatedAt || '-')}</div>
-              </div>
-              <div class="no-print flex flex-wrap items-center justify-between gap-2 pt-2 border-t text-xs">
-                ${s.storagePath ? `<button type="button" onclick="downloadServiceFile(${i})" class="bg-navy text-white px-2.5 py-1 rounded">Muat Turun (${escapeAttr(s.fileName || 'Fail')})</button>` : `<span class="text-slate-400">Tiada fail</span>`}
-                <div class="space-x-2"><button type="button" onclick="openServiceModal(${i})" class="text-portal hover:underline">Edit</button><button type="button" onclick="deleteService(${i})" class="text-red-600 hover:underline">Padam</button></div>
-              </div>
-            </div>`).join('')
+        ? unit.services.map((s, i) => `<div class="border p-4 bg-slate-50 flex flex-col justify-between gap-3"><div><div class="text-[11px] font-bold uppercase text-portal">${escapeAttr(s.category)}</div><div class="font-bold text-slate-900 mt-0.5">${escapeAttr(s.title)}</div><p class="text-xs text-slate-600 mt-1">${escapeAttr(s.desc)}</p><div class="text-[11px] text-slate-400 mt-2">Kemaskini: ${escapeAttr(s.updatedAt || '-')}</div></div><div class="no-print flex flex-wrap items-center justify-between gap-2 pt-2 border-t text-xs">${s.storagePath ? `<button type="button" onclick="downloadServiceFile(${i})" class="bg-navy text-white px-2.5 py-1 rounded">Muat Turun (${escapeAttr(s.fileName || 'Fail')})</button>` : `<span class="text-slate-400">Tiada fail</span>`}<div class="space-x-2"><button type="button" onclick="openServiceModal(${i})" class="text-portal hover:underline">Edit</button><button type="button" onclick="deleteService(${i})" class="text-red-600 hover:underline">Padam</button></div></div></div>`).join('')
         : '<p class="text-sm text-slate-500">Belum ada modul perkhidmatan direkodkan untuk unit ini.</p>';
     }
 
@@ -1751,8 +1445,7 @@
     }
 
     function renderDocsOnly() {
-      const unit = state.units[state.activeUnit];
-      const docFilter = document.getElementById('docFilterType')?.value || 'all';
+      const unit = state.units[state.activeUnit]; const docFilter = document.getElementById('docFilterType')?.value || 'all';
       const rows = unit.docs.map((d, i) => ({ d, i })).filter(({ d }) => docFilter === 'all' || d.type === docFilter);
       document.getElementById('docTableBody').innerHTML = rows.length
         ? rows.map(({ d, i }) => `<tr><td class="py-2">${d.type}</td><td class="font-medium">${d.name}</td><td>${(d.size / 1024).toFixed(1)} KB</td><td class="no-print text-right space-x-2"><button onclick="downloadDoc(${i})" class="text-xs bg-navy text-white px-2.5 py-1 rounded">Muat Turun</button><button onclick="deleteDoc(${i})" class="text-xs text-red-600 hover:underline">Padam</button></td></tr>`).join('')
@@ -1764,6 +1457,14 @@
       document.getElementById('loginView').classList.toggle('hidden', !!u);
       document.getElementById('appView').classList.toggle('hidden', !u);
       if (!u) return;
+
+      const syncBadge = document.getElementById('dbSyncBadge');
+      if (syncBadge) {
+        syncBadge.textContent = supabaseReady ? 'Supabase Aktif' : 'Cache Lokal';
+        syncBadge.className = supabaseReady
+          ? 'px-2.5 py-1 rounded-md bg-emerald-500/20 border border-emerald-300/40 text-emerald-100 font-semibold'
+          : 'px-2.5 py-1 rounded-md bg-slate-500/30 border border-slate-300/30 text-slate-200 font-semibold';
+      }
 
       document.getElementById('userBadge').textContent = `${u.name} (${u.role.toUpperCase()})`;
       document.getElementById('auditSummary').textContent = `Audit: ${state.audit.length}`;
@@ -1781,24 +1482,20 @@
         document.getElementById('headerUnitBadge').textContent = 'Menu Utama';
         document.getElementById('unitTitle').textContent = 'Menu Utama SIPK KENT';
         document.getElementById('unitSubtitle').textContent = 'Klik terus pada modul unit, dashboard atau pentadbiran sistem';
-        renderMainHub(u);
-        lucide.createIcons();
-        return;
+        renderMainHub(u); lucide.createIcons(); return;
       }
 
       if (viewMode === 'accounts') {
         document.getElementById('headerUnitBadge').textContent = 'Pentadbiran Sistem';
         document.getElementById('unitTitle').textContent = 'Pentadbiran Sistem';
         document.getElementById('unitSubtitle').textContent = 'Pengurusan ID, Kata Laluan & Log Audit Keselamatan';
-        const isAdmin = u.role === 'admin';
-        const canViewAudit = ['admin', 'kaunselor'].includes(u.role);
+        const isAdmin = u.role === 'admin'; const canViewAudit = ['admin', 'kaunselor'].includes(u.role);
         document.getElementById('adminRoleResetSection').classList.toggle('hidden', !isAdmin);
         document.getElementById('adminAuditSection').classList.toggle('hidden', !canViewAudit);
         document.getElementById('adminAuditActions').classList.toggle('hidden', !isAdmin);
         if (isAdmin) renderAssignedRoleResetTable();
         document.getElementById('auditList').innerHTML = state.audit.map(a => `<li>[${a.time}] <b>${a.actor}</b> — ${a.action}</li>`).join('') || '<li>Tiada rekod.</li>';
-        lucide.createIcons();
-        return;
+        lucide.createIcons(); return;
       }
 
       const titles = {
@@ -1806,29 +1503,14 @@
         upsk: ['Dashboard UPsK', 'Yuran Bulanan • Unit Psikologi & Kaunseling IPG Kampus Kent'],
         prsd: ['Dashboard PRSD', 'Yuran Bulanan • Pembimbing Rakan Siswa Pendidik IPG Kampus Kent']
       };
-      const sectionLabels = {
-        'sec-members': 'Keahlian & Yuran',
-        'sec-finance': 'Kewangan & Perbelanjaan',
-        'sec-org': 'Carta Organisasi',
-        'sec-calendar': 'Takwim Tahunan',
-        'sec-opr': 'Dokumentasi OPR',
-        'sec-docs': 'Kertas Cadangan & Minit Mesyuarat',
-        'sec-services': 'Modul Perkhidmatan',
-        'sec-annual-audit': 'Pelaporan Tahunan Automatik',
-        all: 'Semua Modul Unit'
-      };
+      const sectionLabels = { 'sec-members': 'Keahlian & Yuran', 'sec-finance': 'Kewangan & Perbelanjaan', 'sec-org': 'Carta Organisasi', 'sec-calendar': 'Takwim Tahunan', 'sec-opr': 'Dokumentasi OPR', 'sec-docs': 'Kertas Cadangan & Minit Mesyuarat', 'sec-services': 'Modul Perkhidmatan', 'sec-annual-audit': 'Pelaporan Tahunan Automatik', all: 'Semua Modul Unit' };
       const [t, s] = titles[state.activeUnit];
       document.getElementById('headerUnitBadge').textContent = `Unit ${state.activeUnit.toUpperCase()}`;
       document.getElementById('unitTitle').textContent = viewMode === 'detail' ? `${t} — ${sectionLabels[activeDetailSection] || ''}` : t;
       document.getElementById('unitSubtitle').textContent = s;
 
       const unit = state.units[state.activeUnit];
-      renderMembersOnly();
-      renderPortalGrid(state.activeUnit, unit);
-      renderFinanceOnly();
-      renderDocsOnly();
-      renderServicesOnly();
-      renderAnnualAuditReport();
+      renderMembersOnly(); renderPortalGrid(state.activeUnit, unit); renderFinanceOnly(); renderDocsOnly(); renderServicesOnly(); renderAnnualAuditReport();
 
       document.getElementById('orgChartBox').innerHTML = unit.org.length
         ? unit.org.map((o, i) => `<div class="border p-3 bg-slate-50 flex justify-between gap-3"><div><div class="text-xs text-slate-500 font-semibold">${o.level}</div><div class="font-medium">${o.name}</div></div><div class="no-print text-xs space-x-2"><button onclick="openOrgModal(${i})" class="text-portal hover:underline">Edit</button><button onclick="deleteOrg(${i})" class="text-red-600 hover:underline">Padam</button></div></div>`).join('')
@@ -1839,14 +1521,30 @@
         : '<p class="text-sm text-slate-500">Belum ada program takwim tahunan.</p>';
 
       document.getElementById('oprGrid').innerHTML = unit.opr.length
-        ? unit.opr.map((o, i) => `<div class="border overflow-hidden flex flex-col"><img src="${o.dataUrl || ''}" class="w-full h-40 object-cover" alt="${escapeAttr(o.title)}" /><div class="p-3 flex-1 flex flex-col justify-between gap-2"><div><div class="font-bold text-sm">${o.title}</div><div class="text-xs text-slate-500">${o.date}</div><p class="text-xs text-slate-600 mt-1">${o.summary}</p></div><div class="no-print flex justify-end"><button onclick="deleteOpr(${i})" class="text-xs text-red-600 hover:underline">Padam</button></div></div></div>`).join('')
+        ? unit.opr.map((o, i) => `
+            <div class="border overflow-hidden flex flex-col">
+              <img
+                src="${escapeAttr(o.dataUrl || '')}"
+                data-storage-path="${escapeAttr(o.storagePath || '')}"
+                onerror="if(this.dataset.storagePath && !this.dataset.retried){this.dataset.retried='1'; getOprSignedUrl(this.dataset.storagePath, true).then(u => { this.src = u; });}"
+                class="w-full h-40 object-cover bg-slate-100"
+                alt="${escapeAttr(o.title)}"
+              />
+              <div class="p-3 flex-1 flex flex-col justify-between gap-2">
+                <div><div class="font-bold text-sm">${o.title}</div><div class="text-xs text-slate-500">${o.date}</div><p class="text-xs text-slate-600 mt-1">${o.summary}</p></div>
+                <div class="no-print flex justify-end"><button onclick="deleteOpr(${i})" class="text-xs text-red-600 hover:underline">Padam</button></div>
+              </div>
+            </div>`).join('')
         : '<p class="text-sm text-slate-500">Belum ada dokumentasi OPR dimuat naik.</p>';
 
       if (viewMode === 'detail') applyDetailSectionVisibility();
       lucide.createIcons();
     }
 
-    renderApp();
+    (async function initSipk() {
+      await syncAllFromSupabase(false);
+      renderApp();
+    })();
   </script>
 </body>
 </html>
