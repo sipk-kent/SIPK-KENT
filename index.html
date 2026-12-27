@@ -16,6 +16,14 @@
     const SUPABASE_ANON_KEY = "sb_publishable_m5as-oReJXpXO3bhIuUpxQ_ko7L7CW-";
     const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    async function sbExec(queryPromise, label = "operasi Supabase") {
+      const { data, error } = await queryPromise;
+      if (error) {
+        throw new Error(`${label} gagal: ${error.message || error.code || "Ralat tidak diketahui"}`);
+      }
+      return data;
+    }
+
     async function sipkLoginAuth(email, password) {
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw error;
@@ -747,7 +755,7 @@
         if (!isOnline) {
           bannerText.textContent = 'Tiada sambungan internet: mod baca sahaja aktif dan operasi sensitif dikunci.';
         } else if (pendingSyncCount > 0) {
-          bannerText.textContent = `Terdapat ${pendingSyncCount} rekod audit tertunda. Sila tekan "Cuba Segerak Semula".`;
+          bannerText.textContent = `Terdapat ${pendingSyncCount} rekod audit/segerak tertunda. Sila tekan "Cuba Segerak Semula".`;
         } else if (!authActive) {
           bannerText.textContent = 'Sesi Supabase Auth tidak aktif: semua operasi tambah, edit, padam dan muat naik dikunci.';
         }
@@ -798,6 +806,14 @@
       if (member.memberNo) return member.memberNo;
       const prefix = unitKey.toUpperCase();
       return `${prefix}-${String(idx + 1).padStart(4, '0')}`;
+    }
+
+    function makeKey(parts) {
+      return parts.map(p => String(p ?? '').trim().toLowerCase()).join('|');
+    }
+
+    function dedupeById(rows = []) {
+      return Array.from(new Map((rows || []).filter(r => r && r.id).map(r => [r.id, r])).values());
     }
 
     async function getOprSignedUrl(storagePath, forceRefresh = false) {
@@ -856,7 +872,7 @@
 
     async function syncUnitFromSupabase(unitKey) {
       if (!supabaseReady || !authUserId || !navigator.onLine) return;
-      const [members, finance, org, calendar, opr, docs, services] = await Promise.all([
+      const results = await Promise.all([
         sb.from('unit_members').select('*').eq('unit_key', unitKey).order('created_at', { ascending: true }),
         sb.from('unit_finance').select('*').eq('unit_key', unitKey).order('tx_date', { ascending: false }),
         sb.from('unit_org').select('*').eq('unit_key', unitKey).order('sort_order', { ascending: true }),
@@ -865,8 +881,24 @@
         sb.from('unit_docs').select('*').eq('unit_key', unitKey).order('created_at', { ascending: false }),
         sb.from('unit_services').select('*').eq('unit_key', unitKey).order('updated_at', { ascending: false })
       ]);
+
+      const [members, finance, org, calendar, opr, docs, services] = results;
+      const failed = results.find(r => r.error);
+      if (failed) {
+        setPendingSync(pendingSyncCount + 1);
+        throw new Error(`Penyegerakan ${unitKey.toUpperCase()} gagal: ${failed.error.message || 'Ralat tidak diketahui'}`);
+      }
+
+      const memberRows = dedupeById(members.data);
+      const financeRows = dedupeById(finance.data);
+      const orgRows = dedupeById(org.data);
+      const calendarRows = dedupeById(calendar.data);
+      const oprRows = dedupeById(opr.data);
+      const docRows = dedupeById(docs.data);
+      const serviceRows = dedupeById(services.data);
+
       state.units[unitKey] = {
-        members: (members.data || []).map((r, i) => ({
+        members: memberRows.map((r, i) => ({
           id: r.id,
           memberNo: r.fees?.memberNo || `${unitKey.toUpperCase()}-${String(i + 1).padStart(4, '0')}`,
           name: r.full_name,
@@ -876,12 +908,12 @@
           status: r.member_status,
           fees: r.fees || {}
         })),
-        finance: (finance.data || []).map(r => ({ id: r.id, date: r.tx_date, desc: r.description, type: r.tx_type, amount: Number(r.amount) })),
-        org: (org.data || []).map(r => ({ id: r.id, level: r.level_title, name: r.holder_name })),
-        calendar: (calendar.data || []).map(r => ({ id: r.id, date: r.period_label, title: r.program_title })),
-        opr: (opr.data || []).map(r => ({ id: r.id, title: r.title, summary: r.summary, storagePath: r.storage_path, date: r.event_date, dataUrl: '' })),
-        docs: (docs.data || []).map(r => ({ id: r.id, type: r.doc_type, name: r.file_name, size: Number(r.file_size || 0), storagePath: r.storage_path })),
-        services: (services.data || []).map(r => ({ id: r.id, title: r.title, category: r.category, desc: r.description, fileName: r.file_name || '', storagePath: r.storage_path || '', updatedAt: new Date(r.updated_at).toLocaleDateString('ms-MY') }))
+        finance: financeRows.map(r => ({ id: r.id, date: r.tx_date, desc: r.description, type: r.tx_type, amount: Number(r.amount) })),
+        org: orgRows.map(r => ({ id: r.id, level: r.level_title, name: r.holder_name })),
+        calendar: calendarRows.map(r => ({ id: r.id, date: r.period_label, title: r.program_title })),
+        opr: oprRows.map(r => ({ id: r.id, title: r.title, summary: r.summary, storagePath: r.storage_path, date: r.event_date, dataUrl: '' })),
+        docs: docRows.map(r => ({ id: r.id, type: r.doc_type, name: r.file_name, size: Number(r.file_size || 0), storagePath: r.storage_path })),
+        services: serviceRows.map(r => ({ id: r.id, title: r.title, category: r.category, desc: r.description, fileName: r.file_name || '', storagePath: r.storage_path || '', updatedAt: new Date(r.updated_at).toLocaleDateString('ms-MY') }))
       };
       await hydrateOprUrlsForUnit(unitKey);
       saveState();
@@ -889,8 +921,11 @@
 
     async function loadAuditSupabase(limit = 200) {
       if (!supabaseReady || !authUserId || !navigator.onLine) return;
-      const { data, error } = await sb.from('audit_logs').select('actor_label, action, created_at').order('created_at', { ascending: false }).limit(limit);
-      if (!error && data) {
+      const data = await sbExec(
+        sb.from('audit_logs').select('actor_label, action, created_at').order('created_at', { ascending: false }).limit(limit),
+        'Muat log audit'
+      );
+      if (data) {
         state.audit = data.map(d => ({ time: new Date(d.created_at).toLocaleString('ms-MY'), actor: d.actor_label, action: d.action }));
       }
     }
@@ -909,62 +944,194 @@
         if (notify) showToast('Akses Supabase hanya untuk log masuk e-mel Auth.');
         return;
       }
-      const allowedUnits = ['upsk', 'akrab', 'prsd'].filter(k => canAccessUnit(profile, k));
-      await Promise.all(allowedUnits.map(k => syncUnitFromSupabase(k)));
-      if (['admin', 'kaunselor'].includes(profile.role)) await loadAuditSupabase(200);
-      setPendingSync(0);
-      saveState();
-      renderApp();
-      if (notify) showToast('Data berjaya disegerakkan dengan Supabase.');
+      try {
+        const allowedUnits = ['upsk', 'akrab', 'prsd'].filter(k => canAccessUnit(profile, k));
+        await Promise.all(allowedUnits.map(k => syncUnitFromSupabase(k)));
+        if (['admin', 'kaunselor'].includes(profile.role)) await loadAuditSupabase(200);
+        setPendingSync(0);
+        saveState();
+        renderApp();
+        if (notify) showToast('Data berjaya disegerakkan dengan Supabase.');
+      } catch (err) {
+        updateSyncStatusUI();
+        if (notify) showToast(err.message || 'Ralat penyegerakan Supabase.');
+      }
     }
 
     async function migrateLocalToSupabase() {
       if (!requireAuthForSensitiveOp('migrasi data ke Supabase')) return;
       const profile = await loadSupabaseSessionAndProfile();
-      if (!profile || !canAccessUnit(profile, state.activeUnit)) {
+      if (!profile) {
         return showToast('Akses migrasi tidak dibenarkan.');
       }
-      showToast('Memindahkan data lokal ke Supabase...');
+      showToast('Menyemak & memindahkan data lokal ke Supabase...');
       try {
+        let totalInserted = 0;
         for (const unitKey of ['upsk', 'akrab', 'prsd']) {
           if (!canAccessUnit(profile, unitKey)) continue;
-          const u = state.units[unitKey];
+          const u = state.units[unitKey] || seedUnit();
+
+          // 1) Ahli — elak pendua ikut memberNo atau nama penuh
           if (u.members.length) {
-            await sb.from('unit_members').insert(u.members.map((m, idx) => ({
-              unit_key: unitKey,
-              full_name: m.name,
-              role_title: m.role || 'Ahli',
-              member_status: m.status || 'Aktif',
-              fees: { ...(m.fees || {}), memberNo: getMemberNo(m, idx, unitKey), department: m.department || defaultDepartmentForUnit(unitKey), regDate: m.regDate || new Date().toISOString().slice(0, 10) },
-              created_by: authUserId
-            })));
+            const existingMembers = await sbExec(
+              sb.from('unit_members').select('full_name, fees').eq('unit_key', unitKey),
+              `Semak ahli ${unitKey.toUpperCase()}`
+            );
+            const memberKeys = new Set(existingMembers.map(r => makeKey([r.fees?.memberNo || r.full_name])));
+            const newMembers = u.members
+              .map((m, idx) => {
+                const memberNo = getMemberNo(m, idx, unitKey);
+                return {
+                  memberNo,
+                  row: {
+                    unit_key: unitKey,
+                    full_name: m.name,
+                    role_title: m.role || 'Ahli',
+                    member_status: m.status || 'Aktif',
+                    fees: {
+                      ...(m.fees || {}),
+                      memberNo,
+                      department: m.department || defaultDepartmentForUnit(unitKey),
+                      regDate: m.regDate || new Date().toISOString().slice(0, 10)
+                    },
+                    created_by: authUserId
+                  }
+                };
+              })
+              .filter(({ memberNo, row }) => {
+                const k = makeKey([memberNo || row.full_name]);
+                if (memberKeys.has(k)) return false;
+                memberKeys.add(k);
+                return true;
+              })
+              .map(x => x.row);
+            if (newMembers.length) {
+              await sbExec(sb.from('unit_members').insert(newMembers), `Migrasi ahli ${unitKey.toUpperCase()}`);
+              totalInserted += newMembers.length;
+            }
           }
+
+          // 2) Kewangan — elak pendua ikut tarikh + butiran + jenis + jumlah
           if (u.finance.length) {
-            await sb.from('unit_finance').insert(u.finance.map(f => ({ unit_key: unitKey, tx_date: f.date, description: f.desc, tx_type: f.type, amount: Number(f.amount || 0), created_by: authUserId })));
+            const existingFin = await sbExec(
+              sb.from('unit_finance').select('tx_date, description, tx_type, amount').eq('unit_key', unitKey),
+              `Semak kewangan ${unitKey.toUpperCase()}`
+            );
+            const finKeys = new Set(existingFin.map(r => makeKey([r.tx_date, r.description, r.tx_type, Number(r.amount).toFixed(2)])));
+            const newFin = u.finance
+              .filter(f => {
+                const k = makeKey([f.date, f.desc, f.type, Number(f.amount || 0).toFixed(2)]);
+                if (finKeys.has(k)) return false;
+                finKeys.add(k);
+                return true;
+              })
+              .map(f => ({ unit_key: unitKey, tx_date: f.date, description: f.desc, tx_type: f.type, amount: Number(f.amount || 0), created_by: authUserId }));
+            if (newFin.length) {
+              await sbExec(sb.from('unit_finance').insert(newFin), `Migrasi kewangan ${unitKey.toUpperCase()}`);
+              totalInserted += newFin.length;
+            }
           }
+
+          // 3) Carta Organisasi — elak pendua ikut jawatan + penyandang
           if (u.org.length) {
-            await sb.from('unit_org').insert(u.org.map((o, idx) => ({ unit_key: unitKey, level_title: o.level, holder_name: o.name, sort_order: idx })));
+            const existingOrg = await sbExec(
+              sb.from('unit_org').select('level_title, holder_name').eq('unit_key', unitKey),
+              `Semak carta ${unitKey.toUpperCase()}`
+            );
+            const orgKeys = new Set(existingOrg.map(r => makeKey([r.level_title, r.holder_name])));
+            const newOrg = u.org
+              .filter(o => {
+                const k = makeKey([o.level, o.name]);
+                if (orgKeys.has(k)) return false;
+                orgKeys.add(k);
+                return true;
+              })
+              .map((o, idx) => ({ unit_key: unitKey, level_title: o.level, holder_name: o.name, sort_order: existingOrg.length + idx }));
+            if (newOrg.length) {
+              await sbExec(sb.from('unit_org').insert(newOrg), `Migrasi carta ${unitKey.toUpperCase()}`);
+              totalInserted += newOrg.length;
+            }
           }
+
+          // 4) Takwim — elak pendua ikut tempoh + program
           if (u.calendar.length) {
-            await sb.from('unit_calendar').insert(u.calendar.map(c => ({ unit_key: unitKey, period_label: c.date, program_title: c.title, created_by: authUserId })));
+            const existingCal = await sbExec(
+              sb.from('unit_calendar').select('period_label, program_title').eq('unit_key', unitKey),
+              `Semak takwim ${unitKey.toUpperCase()}`
+            );
+            const calKeys = new Set(existingCal.map(r => makeKey([r.period_label, r.program_title])));
+            const newCal = u.calendar
+              .filter(c => {
+                const k = makeKey([c.date, c.title]);
+                if (calKeys.has(k)) return false;
+                calKeys.add(k);
+                return true;
+              })
+              .map(c => ({ unit_key: unitKey, period_label: c.date, program_title: c.title, created_by: authUserId }));
+            if (newCal.length) {
+              await sbExec(sb.from('unit_calendar').insert(newCal), `Migrasi takwim ${unitKey.toUpperCase()}`);
+              totalInserted += newCal.length;
+            }
           }
+
+          // 5) OPR — elak pendua ikut storage_path
           if (u.opr.length) {
-            const rows = u.opr.filter(o => o.storagePath).map(o => ({ unit_key: unitKey, title: o.title, summary: o.summary || '-', storage_path: o.storagePath, created_by: authUserId }));
-            if (rows.length) await sb.from('unit_opr').insert(rows);
+            const existingOpr = await sbExec(
+              sb.from('unit_opr').select('storage_path').eq('unit_key', unitKey),
+              `Semak OPR ${unitKey.toUpperCase()}`
+            );
+            const oprPaths = new Set(existingOpr.map(r => r.storage_path).filter(Boolean));
+            const newOpr = u.opr
+              .filter(o => o.storagePath && !oprPaths.has(o.storagePath))
+              .map(o => ({ unit_key: unitKey, title: o.title, summary: o.summary || '-', storage_path: o.storagePath, created_by: authUserId }));
+            if (newOpr.length) {
+              await sbExec(sb.from('unit_opr').insert(newOpr), `Migrasi OPR ${unitKey.toUpperCase()}`);
+              totalInserted += newOpr.length;
+            }
           }
+
+          // 6) Dokumen — elak pendua ikut storage_path
           if (u.docs.length) {
-            const rows = u.docs.filter(d => d.storagePath).map(d => ({ unit_key: unitKey, doc_type: d.type, file_name: d.name, file_size: Number(d.size || 0), storage_path: d.storagePath, created_by: authUserId }));
-            if (rows.length) await sb.from('unit_docs').insert(rows);
+            const existingDocs = await sbExec(
+              sb.from('unit_docs').select('storage_path').eq('unit_key', unitKey),
+              `Semak dokumen ${unitKey.toUpperCase()}`
+            );
+            const docPaths = new Set(existingDocs.map(r => r.storage_path).filter(Boolean));
+            const newDocs = u.docs
+              .filter(d => d.storagePath && !docPaths.has(d.storagePath))
+              .map(d => ({ unit_key: unitKey, doc_type: d.type, file_name: d.name, file_size: Number(d.size || 0), storage_path: d.storagePath, created_by: authUserId }));
+            if (newDocs.length) {
+              await sbExec(sb.from('unit_docs').insert(newDocs), `Migrasi dokumen ${unitKey.toUpperCase()}`);
+              totalInserted += newDocs.length;
+            }
           }
+
+          // 7) Modul Perkhidmatan — elak pendua ikut tajuk + kategori
           if (u.services.length) {
-            await sb.from('unit_services').insert(u.services.map(s => ({ unit_key: unitKey, title: s.title, category: s.category || 'Garis Panduan', description: s.desc || '-', file_name: s.fileName || null, storage_path: s.storagePath || null, created_by: authUserId })));
+            const existingSvc = await sbExec(
+              sb.from('unit_services').select('title, category').eq('unit_key', unitKey),
+              `Semak modul perkhidmatan ${unitKey.toUpperCase()}`
+            );
+            const svcKeys = new Set(existingSvc.map(r => makeKey([r.title, r.category])));
+            const newSvc = u.services
+              .filter(s => {
+                const k = makeKey([s.title, s.category || 'Garis Panduan']);
+                if (svcKeys.has(k)) return false;
+                svcKeys.add(k);
+                return true;
+              })
+              .map(s => ({ unit_key: unitKey, title: s.title, category: s.category || 'Garis Panduan', description: s.desc || '-', file_name: s.fileName || null, storage_path: s.storagePath || null, created_by: authUserId }));
+            if (newSvc.length) {
+              await sbExec(sb.from('unit_services').insert(newSvc), `Migrasi modul perkhidmatan ${unitKey.toUpperCase()}`);
+              totalInserted += newSvc.length;
+            }
           }
         }
-        await addAudit('Migrasi data lokal ke Supabase Postgres', state.activeUnit);
+        await addAudit(`Migrasi data lokal ke Supabase (${totalInserted} rekod baharu)`, state.activeUnit);
         await syncAllFromSupabase(false);
-        showToast('Migrasi ke Supabase selesai.');
+        showToast(totalInserted > 0 ? `Migrasi selesai (${totalInserted} rekod baharu).` : 'Tiada rekod baharu untuk dimigrasi (pendua dielakkan).');
       } catch (err) {
-        showToast('Ralat migrasi: ' + (err.message || err));
+        showToast(err.message || String(err));
       }
     }
 
@@ -1268,14 +1435,14 @@
     async function openUnitDashboard(unitKey) {
       const u = currentUser(); if (!canAccessUnit(u, unitKey)) return showToast('Akses dashboard unit ini dihadkan.');
       state.activeUnit = unitKey; viewMode = 'grid'; activeDetailSection = 'all';
-      await syncUnitFromSupabase(unitKey);
+      try { await syncUnitFromSupabase(unitKey); } catch (err) { showToast(err.message || 'Gagal menyegerak unit.'); }
       saveState(); renderApp();
     }
     async function openUnitModule(unitKey, sectionId) {
       const u = currentUser(); if (!canAccessUnit(u, unitKey)) return showToast('Akses dashboard unit ini dihadkan.');
       state.activeUnit = unitKey;
       activeDetailSection = sectionId || 'all'; viewMode = 'detail';
-      await syncUnitFromSupabase(unitKey);
+      try { await syncUnitFromSupabase(unitKey); } catch (err) { showToast(err.message || 'Gagal menyegerak unit.'); }
       saveState(); renderApp(); window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     function switchViewMode(mode, sectionId = null) {
@@ -1456,12 +1623,15 @@
         const date = document.getElementById('finDate').value; const type = document.getElementById('finType').value;
         if (!desc || isNaN(amount) || amount <= 0) return showToast('Sila isi butiran dan jumlah yang sah.');
         try {
-          if (existing?.id) await sb.from('unit_finance').update({ tx_date: date, description: desc, tx_type: type, amount }).eq('id', existing.id);
-          else await sb.from('unit_finance').insert({ unit_key: unitKey, tx_date: date, description: desc, tx_type: type, amount, created_by: authUserId });
+          if (existing?.id) {
+            await sbExec(sb.from('unit_finance').update({ tx_date: date, description: desc, tx_type: type, amount }).eq('id', existing.id), 'Kemaskini kewangan');
+          } else {
+            await sbExec(sb.from('unit_finance').insert({ unit_key: unitKey, tx_date: date, description: desc, tx_type: type, amount, created_by: authUserId }), 'Tambah kewangan');
+          }
           await syncUnitFromSupabase(unitKey);
           await addAudit(`${existing ? 'Kemaskini' : 'Tambah'} rekod kewangan (${unitKey.toUpperCase()}): ${desc}`, unitKey);
           closeModal(); renderApp();
-        } catch (err) { showToast('Ralat simpan kewangan: ' + (err.message || err)); }
+        } catch (err) { showToast(err.message || String(err)); }
       });
     }
     async function deleteFinance(id) {
@@ -1470,10 +1640,10 @@
       const target = unit.finance.find(f => f.id === id);
       if (!target || !confirm(`Padam rekod kewangan "${target.desc}"?`)) return;
       try {
-        await sb.from('unit_finance').delete().eq('id', target.id);
+        await sbExec(sb.from('unit_finance').delete().eq('id', target.id), 'Padam rekod kewangan');
         await syncUnitFromSupabase(unitKey);
         await addAudit(`Padam rekod kewangan (${unitKey.toUpperCase()}): ${target.desc}`, unitKey); renderApp();
-      } catch (err) { showToast('Ralat padam: ' + (err.message || err)); }
+      } catch (err) { showToast(err.message || String(err)); }
     }
 
     function openMemberModal(editIdx = null, readOnly = false) {
@@ -1539,18 +1709,21 @@
 
         try {
           if (existing?.id) {
-            await sb.from('unit_members')
-              .update({ full_name: name, role_title: role, member_status: status, fees })
-              .eq('id', existing.id);
+            await sbExec(
+              sb.from('unit_members').update({ full_name: name, role_title: role, member_status: status, fees }).eq('id', existing.id),
+              'Kemaskini ahli'
+            );
           } else {
-            await sb.from('unit_members')
-              .insert({ unit_key: unitKey, full_name: name, role_title: role, member_status: status, fees, created_by: authUserId });
+            await sbExec(
+              sb.from('unit_members').insert({ unit_key: unitKey, full_name: name, role_title: role, member_status: status, fees, created_by: authUserId }),
+              'Daftar ahli'
+            );
           }
           await syncUnitFromSupabase(unitKey);
           await addAudit(`${existing ? 'Kemaskini' : 'Daftar'} ahli ${name} (${department}, ${formatDateDmy(regDate)})`, unitKey);
           closeModal();
           renderApp();
-        } catch (err) { showToast('Ralat simpan ahli: ' + (err.message || err)); }
+        } catch (err) { showToast(err.message || String(err)); }
       });
     }
 
@@ -1559,10 +1732,10 @@
       const unitKey = state.activeUnit; const unit = state.units[unitKey]; const removed = unit.members[idx];
       if (!removed || !confirm(`Padam ahli "${removed.name}"?`)) return;
       try {
-        await sb.from('unit_members').delete().eq('id', removed.id);
+        await sbExec(sb.from('unit_members').delete().eq('id', removed.id), 'Padam ahli');
         await syncUnitFromSupabase(unitKey);
         await addAudit(`Padam ahli ${removed.name} (${unitKey.toUpperCase()})`, unitKey); renderApp();
-      } catch (err) { showToast('Ralat padam ahli: ' + (err.message || err)); }
+      } catch (err) { showToast(err.message || String(err)); }
     }
 
     function resetMemberFilters() {
@@ -1628,12 +1801,12 @@
       fees.regDate = m.regDate || new Date().toISOString().slice(0, 10);
 
       try {
-        await sb.from('unit_members').update({ fees }).eq('id', m.id);
+        await sbExec(sb.from('unit_members').update({ fees }).eq('id', m.id), 'Kemaskini status yuran');
         await syncUnitFromSupabase(unitKey);
         await addAudit(`Yuran ${MONTHS_SHORT[monthIdx]} ${year} (${nextPaid ? 'SUDAH BAYAR' : 'BELUM BAYAR'}): ${m.name}`, unitKey);
         renderFeeMatrix();
         renderAnnualAuditReport();
-      } catch (err) { showToast('Ralat kemaskini yuran: ' + (err.message || err)); }
+      } catch (err) { showToast(err.message || String(err)); }
     }
 
     function resetFeeMatrixFilters() {
@@ -1723,20 +1896,25 @@
         const level = document.getElementById('orgLevel').value.trim(); const name = document.getElementById('orgName').value.trim();
         if (!level || !name) return showToast('Sila lengkapkan peringkat jawatan dan nama.');
         try {
-          if (existing?.id) await sb.from('unit_org').update({ level_title: level, holder_name: name }).eq('id', existing.id);
-          else await sb.from('unit_org').insert({ unit_key: unitKey, level_title: level, holder_name: name, sort_order: unit.org.length });
+          if (existing?.id) {
+            await sbExec(sb.from('unit_org').update({ level_title: level, holder_name: name }).eq('id', existing.id), 'Kemaskini carta organisasi');
+          } else {
+            await sbExec(sb.from('unit_org').insert({ unit_key: unitKey, level_title: level, holder_name: name, sort_order: unit.org.length }), 'Tambah carta organisasi');
+          }
           await syncUnitFromSupabase(unitKey);
           await addAudit(`Kemaskini carta organisasi (${unitKey.toUpperCase()}): ${level}`, unitKey); closeModal(); renderApp();
-        } catch (err) { showToast('Ralat carta: ' + (err.message || err)); }
+        } catch (err) { showToast(err.message || String(err)); }
       });
     }
     async function deleteOrg(idx) {
       if (!requireAuthForSensitiveOp('memadam carta organisasi')) return;
       const unitKey = state.activeUnit; const unit = state.units[unitKey]; const item = unit.org[idx];
       if (!item || !confirm('Padam jawatan ini?')) return;
-      await sb.from('unit_org').delete().eq('id', item.id);
-      await syncUnitFromSupabase(unitKey);
-      await addAudit(`Padam carta organisasi (${unitKey.toUpperCase()})`, unitKey); renderApp();
+      try {
+        await sbExec(sb.from('unit_org').delete().eq('id', item.id), 'Padam carta organisasi');
+        await syncUnitFromSupabase(unitKey);
+        await addAudit(`Padam carta organisasi (${unitKey.toUpperCase()})`, unitKey); renderApp();
+      } catch (err) { showToast(err.message || String(err)); }
     }
 
     function openCalendarModal(editIdx = null) {
@@ -1775,20 +1953,25 @@
         const title = document.getElementById('calTitle').value.trim();
         if (!title) return showToast('Sila lengkapkan nama program.');
         try {
-          if (existing?.id) await sb.from('unit_calendar').update({ period_label: date, program_title: title }).eq('id', existing.id);
-          else await sb.from('unit_calendar').insert({ unit_key: unitKey, period_label: date, program_title: title, created_by: authUserId });
+          if (existing?.id) {
+            await sbExec(sb.from('unit_calendar').update({ period_label: date, program_title: title }).eq('id', existing.id), 'Kemaskini takwim');
+          } else {
+            await sbExec(sb.from('unit_calendar').insert({ unit_key: unitKey, period_label: date, program_title: title, created_by: authUserId }), 'Tambah takwim');
+          }
           await syncUnitFromSupabase(unitKey);
           await addAudit(`Kemaskini takwim (${unitKey.toUpperCase()}): ${date} — ${title}`, unitKey); closeModal(); renderApp();
-        } catch (err) { showToast('Ralat takwim: ' + (err.message || err)); }
+        } catch (err) { showToast(err.message || String(err)); }
       });
     }
     async function deleteCalendar(idx) {
       if (!requireAuthForSensitiveOp('memadam program takwim')) return;
       const unitKey = state.activeUnit; const unit = state.units[unitKey]; const item = unit.calendar[idx];
       if (!item || !confirm('Padam program ini?')) return;
-      await sb.from('unit_calendar').delete().eq('id', item.id);
-      await syncUnitFromSupabase(unitKey);
-      await addAudit(`Padam takwim (${unitKey.toUpperCase()})`, unitKey); renderApp();
+      try {
+        await sbExec(sb.from('unit_calendar').delete().eq('id', item.id), 'Padam takwim');
+        await syncUnitFromSupabase(unitKey);
+        await addAudit(`Padam takwim (${unitKey.toUpperCase()})`, unitKey); renderApp();
+      } catch (err) { showToast(err.message || String(err)); }
     }
 
     function openOprModal() {
@@ -1807,11 +1990,11 @@
         try {
           showToast('Memuat naik gambar OPR ke Supabase...');
           const storagePath = await sipkUploadDokumentasiOpr(unitKey, file);
-          await sb.from('unit_opr').insert({ unit_key: unitKey, title, summary, storage_path: storagePath, created_by: authUserId });
+          await sbExec(sb.from('unit_opr').insert({ unit_key: unitKey, title, summary, storage_path: storagePath, created_by: authUserId }), 'Simpan OPR');
           await syncUnitFromSupabase(unitKey);
           await addAudit(`Muat naik OPR (${unitKey.toUpperCase()}): ${title}`, unitKey);
           closeModal(); showToast('Gambar OPR berjaya disimpan ke Supabase.'); renderApp();
-        } catch (err) { showToast('Ralat muat naik OPR: ' + (err.message || err)); }
+        } catch (err) { showToast(err.message || String(err)); }
       });
     }
     async function deleteOpr(idx) {
@@ -1819,9 +2002,11 @@
       const unitKey = state.activeUnit; const unit = state.units[unitKey]; const item = unit.opr[idx];
       if (!item || !confirm('Padam OPR ini?')) return;
       try { if (item.storagePath) { await sipkDeleteStorageFile('dokumentasi-opr', item.storagePath); oprUrlCache.delete(item.storagePath); } } catch {}
-      await sb.from('unit_opr').delete().eq('id', item.id);
-      await syncUnitFromSupabase(unitKey);
-      await addAudit(`Padam OPR (${unitKey.toUpperCase()}): ${item.title}`, unitKey); renderApp();
+      try {
+        await sbExec(sb.from('unit_opr').delete().eq('id', item.id), 'Padam OPR');
+        await syncUnitFromSupabase(unitKey);
+        await addAudit(`Padam OPR (${unitKey.toUpperCase()}): ${item.title}`, unitKey); renderApp();
+      } catch (err) { showToast(err.message || String(err)); }
     }
 
     async function handleDocUpload(ev) {
@@ -1831,11 +2016,11 @@
       try {
         showToast(`Memuat naik ${type} ke Supabase...`);
         const storagePath = await sipkUploadKertasKerja(unitKey, file);
-        await sb.from('unit_docs').insert({ unit_key: unitKey, doc_type: type, file_name: file.name, file_size: file.size, storage_path: storagePath, created_by: authUserId });
+        await sbExec(sb.from('unit_docs').insert({ unit_key: unitKey, doc_type: type, file_name: file.name, file_size: file.size, storage_path: storagePath, created_by: authUserId }), `Simpan ${type}`);
         await syncUnitFromSupabase(unitKey);
         await addAudit(`Muat naik ${type} (${unitKey.toUpperCase()}): ${file.name}`, unitKey);
         showToast(`${type} berjaya disimpan ke Supabase.`); renderApp();
-      } catch (err) { showToast('Ralat muat naik fail: ' + (err.message || err)); } finally { ev.target.value = ''; }
+      } catch (err) { showToast(err.message || String(err)); } finally { ev.target.value = ''; }
     }
     async function downloadDoc(idx) {
       const doc = state.units[state.activeUnit].docs[idx]; if (!doc) return;
@@ -1847,9 +2032,11 @@
       const unitKey = state.activeUnit; const unit = state.units[unitKey]; const doc = unit.docs[idx];
       if (!doc || !confirm('Padam fail ini?')) return;
       try { if (doc.storagePath) await sipkDeleteStorageFile('kertas-kerja', doc.storagePath); } catch {}
-      await sb.from('unit_docs').delete().eq('id', doc.id);
-      await syncUnitFromSupabase(unitKey);
-      await addAudit(`Padam fail (${unitKey.toUpperCase()}): ${doc.name}`, unitKey); renderApp();
+      try {
+        await sbExec(sb.from('unit_docs').delete().eq('id', doc.id), 'Padam dokumen');
+        await syncUnitFromSupabase(unitKey);
+        await addAudit(`Padam fail (${unitKey.toUpperCase()}): ${doc.name}`, unitKey); renderApp();
+      } catch (err) { showToast(err.message || String(err)); }
     }
 
     function openServiceModal(editIdx = null) {
@@ -1874,12 +2061,15 @@
           catch (err) { return showToast('Ralat muat naik fail: ' + (err.message || err)); }
         }
         try {
-          if (existing?.id) await sb.from('unit_services').update({ title, category, description: desc, file_name: fileName || null, storage_path: storagePath || null, updated_at: new Date().toISOString() }).eq('id', existing.id);
-          else await sb.from('unit_services').insert({ unit_key: unitKey, title, category, description: desc, file_name: fileName || null, storage_path: storagePath || null, created_by: authUserId });
+          if (existing?.id) {
+            await sbExec(sb.from('unit_services').update({ title, category, description: desc, file_name: fileName || null, storage_path: storagePath || null, updated_at: new Date().toISOString() }).eq('id', existing.id), 'Kemaskini modul perkhidmatan');
+          } else {
+            await sbExec(sb.from('unit_services').insert({ unit_key: unitKey, title, category, description: desc, file_name: fileName || null, storage_path: storagePath || null, created_by: authUserId }), 'Tambah modul perkhidmatan');
+          }
           await syncUnitFromSupabase(unitKey);
           await addAudit(`${existing ? 'Kemaskini' : 'Tambah'} Modul Perkhidmatan (${unitKey.toUpperCase()}): ${title}`, unitKey);
           closeModal(); renderApp();
-        } catch (err) { showToast('Ralat simpan modul: ' + (err.message || err)); }
+        } catch (err) { showToast(err.message || String(err)); }
       });
     }
     async function downloadServiceFile(idx) {
@@ -1892,9 +2082,11 @@
       const unitKey = state.activeUnit; const unit = state.units[unitKey]; const item = unit.services[idx];
       if (!item || !confirm(`Padam modul perkhidmatan "${item.title}"?`)) return;
       try { if (item.storagePath) await sipkDeleteStorageFile('kertas-kerja', item.storagePath); } catch {}
-      await sb.from('unit_services').delete().eq('id', item.id);
-      await syncUnitFromSupabase(unitKey);
-      await addAudit(`Padam Modul Perkhidmatan (${unitKey.toUpperCase()}): ${item.title}`, unitKey); renderApp();
+      try {
+        await sbExec(sb.from('unit_services').delete().eq('id', item.id), 'Padam modul perkhidmatan');
+        await syncUnitFromSupabase(unitKey);
+        await addAudit(`Padam Modul Perkhidmatan (${unitKey.toUpperCase()}): ${item.title}`, unitKey); renderApp();
+      } catch (err) { showToast(err.message || String(err)); }
     }
     function renderServicesOnly() {
       const unit = state.units[state.activeUnit]; const box = document.getElementById('serviceList'); if (!box) return;
