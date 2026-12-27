@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SIPK KENT — Sistem Pengurusan Unit Psikologi & Kaunseling</title>
   <link rel="icon" href="data:," />
+  <link rel="icon" type="image/png" href="./logo-ipg-kent.png" />
+  <link rel="shortcut icon" href="./favicon.ico" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -166,7 +168,7 @@
     <div class="w-full max-w-lg bg-white/95 backdrop-blur-md rounded-xl shadow-2xl overflow-hidden border-t-4 border-gold">
       <div class="bg-navy-mid text-white p-6 flex items-center gap-4">
         <div class="header-emblem">
-          <img src="./logo-ipg-kent.png" alt="Logo IPG Kampus Kent" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+          <img src="./logo-ipg-kent.png" alt="Logo IPG Kampus Kent" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';" />
           <span class="hidden w-full h-full items-center justify-center text-[11px] font-extrabold text-navy">IPGK</span>
         </div>
         <div>
@@ -199,7 +201,7 @@
         <div class="max-w-[1440px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3.5">
             <div class="header-emblem">
-              <img src="./logo-ipg-kent.png" alt="Logo IPG Kampus Kent" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+              <img src="./logo-ipg-kent.png" alt="Logo IPG Kampus Kent" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';" />
               <span class="hidden w-full h-full items-center justify-center text-[11px] font-extrabold text-navy">IPGK</span>
             </div>
             <div>
@@ -704,7 +706,25 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, users: cleanUsers, units: cleanUnits }));
     }
     function currentUser() { return state.users.find(u => u.id === state.sessionUserId) || null; }
-    function escapeAttr(val) { return String(val ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(val) {
+      return escapeHtml(val).replace(/`/g, '&#96;');
+    }
+
+    function safeJsId(val) {
+      const s = String(val ?? '');
+      return /^[a-zA-Z0-9_-]+$/.test(s) ? s : '';
+    }
+
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
@@ -971,7 +991,6 @@
           if (!canAccessUnit(profile, unitKey)) continue;
           const u = state.units[unitKey] || seedUnit();
 
-          // 1) Ahli — elak pendua ikut memberNo atau nama penuh
           if (u.members.length) {
             const existingMembers = await sbExec(
               sb.from('unit_members').select('full_name, fees').eq('unit_key', unitKey),
@@ -1011,7 +1030,6 @@
             }
           }
 
-          // 2) Kewangan — elak pendua ikut tarikh + butiran + jenis + jumlah
           if (u.finance.length) {
             const existingFin = await sbExec(
               sb.from('unit_finance').select('tx_date, description, tx_type, amount').eq('unit_key', unitKey),
@@ -1032,7 +1050,6 @@
             }
           }
 
-          // 3) Carta Organisasi — elak pendua ikut jawatan + penyandang
           if (u.org.length) {
             const existingOrg = await sbExec(
               sb.from('unit_org').select('level_title, holder_name').eq('unit_key', unitKey),
@@ -1053,7 +1070,6 @@
             }
           }
 
-          // 4) Takwim — elak pendua ikut tempoh + program
           if (u.calendar.length) {
             const existingCal = await sbExec(
               sb.from('unit_calendar').select('period_label, program_title').eq('unit_key', unitKey),
@@ -1074,7 +1090,6 @@
             }
           }
 
-          // 5) OPR — elak pendua ikut storage_path
           if (u.opr.length) {
             const existingOpr = await sbExec(
               sb.from('unit_opr').select('storage_path').eq('unit_key', unitKey),
@@ -1090,7 +1105,6 @@
             }
           }
 
-          // 6) Dokumen — elak pendua ikut storage_path
           if (u.docs.length) {
             const existingDocs = await sbExec(
               sb.from('unit_docs').select('storage_path').eq('unit_key', unitKey),
@@ -1106,7 +1120,6 @@
             }
           }
 
-          // 7) Modul Perkhidmatan — elak pendua ikut tajuk + kategori
           if (u.services.length) {
             const existingSvc = await sbExec(
               sb.from('unit_services').select('title, category').eq('unit_key', unitKey),
@@ -1193,13 +1206,13 @@
           (state.audit || []).map((a) => extractAuditYear(a.time)).filter(Boolean)
         )).sort((a, b) => b.localeCompare(a));
         const prev = sel.value || 'all';
-        sel.innerHTML = `<option value="all">Semua Tahun</option>` + years.map((y) => `<option value="${y}">${y}</option>`).join('');
+        sel.innerHTML = `<option value="all">Semua Tahun</option>` + years.map((y) => `<option value="${escapeAttr(y)}">${escapeHtml(y)}</option>`).join('');
         sel.value = years.includes(prev) || prev === 'all' ? prev : 'all';
       }
 
       const rows = getFilteredAuditRows().slice(0, 200);
       list.innerHTML = rows.length
-        ? rows.map((a) => `<li>[${escapeAttr(a.time)}] <b>${escapeAttr(a.actor)}</b> — ${escapeAttr(a.action)}</li>`).join('')
+        ? rows.map((a) => `<li>[${escapeHtml(a.time)}] <b>${escapeHtml(a.actor)}</b> — ${escapeHtml(a.action)}</li>`).join('')
         : '<li>Tiada rekod audit bagi pilihan ini.</li>';
     }
 
@@ -1287,33 +1300,33 @@
 
       const years = Array.from(yearsSet).sort((a, b) => b.localeCompare(a));
       const prev = yearSelect.value;
-      yearSelect.innerHTML = years.map((y) => `<option value="${y}">${y}</option>`).join('');
+      yearSelect.innerHTML = years.map((y) => `<option value="${escapeAttr(y)}">${escapeHtml(y)}</option>`).join('');
       yearSelect.value = years.includes(prev) ? prev : years[0];
       const report = buildAnnualReportData(unitKey, yearSelect.value);
 
       document.getElementById('annualFinSummary').innerHTML = `
-        <div>Transaksi: <b>${report.finance.count}</b> rekod</div>
-        <div>Peruntukan/Pendapatan: <b class="text-emerald-700">RM ${report.finance.income.toFixed(2)}</b></div>
-        <div>Perbelanjaan: <b class="text-rose-700">RM ${report.finance.expense.toFixed(2)}</b></div>
-        <div>Baki Semasa: <b>RM ${report.finance.balance.toFixed(2)}</b> (${report.finance.spentPct}% terbelanja)</div>
+        <div>Transaksi: <b>${escapeHtml(report.finance.count)}</b> rekod</div>
+        <div>Peruntukan/Pendapatan: <b class="text-emerald-700">RM ${escapeHtml(report.finance.income.toFixed(2))}</b></div>
+        <div>Perbelanjaan: <b class="text-rose-700">RM ${escapeHtml(report.finance.expense.toFixed(2))}</b></div>
+        <div>Baki Semasa: <b>RM ${escapeHtml(report.finance.balance.toFixed(2))}</b> (${escapeHtml(report.finance.spentPct)}% terbelanja)</div>
       `;
       document.getElementById('annualMemberSummary').innerHTML = `
-        <div>Jumlah Ahli Berdaftar: <b>${report.members.total}</b> (${report.members.active} Aktif)</div>
-        <div>Ada Bayaran Yuran (${report.year}): <b class="text-emerald-700">${report.members.paid}</b></div>
-        <div>Tiada Bayaran Yuran (${report.year}): <b class="text-rose-700">${report.members.unpaid}</b></div>
+        <div>Jumlah Ahli Berdaftar: <b>${escapeHtml(report.members.total)}</b> (${escapeHtml(report.members.active)} Aktif)</div>
+        <div>Ada Bayaran Yuran (${escapeHtml(report.year)}): <b class="text-emerald-700">${escapeHtml(report.members.paid)}</b></div>
+        <div>Tiada Bayaran Yuran (${escapeHtml(report.year)}): <b class="text-rose-700">${escapeHtml(report.members.unpaid)}</b></div>
       `;
       document.getElementById('annualActivitySummary').innerHTML = `
-        <div>Program Takwim (${report.year}): <b>${report.activities.plannedCount}</b></div>
-        <div>OPR Dilaksanakan (${report.year}): <b class="text-emerald-700">${report.activities.executedCount}</b></div>
-        <div>Kadar Pelaksanaan: <b>${report.activities.completionPct}%</b></div>
+        <div>Program Takwim (${escapeHtml(report.year)}): <b>${escapeHtml(report.activities.plannedCount)}</b></div>
+        <div>OPR Dilaksanakan (${escapeHtml(report.year)}): <b class="text-emerald-700">${escapeHtml(report.activities.executedCount)}</b></div>
+        <div>Kadar Pelaksanaan: <b>${escapeHtml(report.activities.completionPct)}%</b></div>
       `;
       document.getElementById('annualActivityTableBody').innerHTML = report.activities.rows.length
         ? report.activities.rows.map((r) => `
             <tr>
-              <td class="py-2 px-3 whitespace-nowrap">${escapeAttr(r.date)}</td>
-              <td class="py-2 px-3 font-medium">${escapeAttr(r.title)}</td>
-              <td class="py-2 px-3 text-slate-600">${escapeAttr(r.source)}</td>
-              <td class="py-2 px-3"><span class="px-2 py-0.5 rounded font-semibold ${r.done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${escapeAttr(r.status)}</span></td>
+              <td class="py-2 px-3 whitespace-nowrap">${escapeHtml(r.date)}</td>
+              <td class="py-2 px-3 font-medium">${escapeHtml(r.title)}</td>
+              <td class="py-2 px-3 text-slate-600">${escapeHtml(r.source)}</td>
+              <td class="py-2 px-3"><span class="px-2 py-0.5 rounded font-semibold ${r.done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${escapeHtml(r.status)}</span></td>
             </tr>`).join('')
         : '<tr><td colspan="4" class="py-3 px-3 text-slate-500">Tiada rekod takwim atau OPR bagi tahun ini.</td></tr>';
     }
@@ -1350,7 +1363,7 @@
       const unitKey = state.activeUnit;
       const year = document.getElementById('annualReportYear')?.value || String(new Date().getFullYear());
       const r = buildAnnualReportData(unitKey, year);
-      const html = `<!DOCTYPE html><html lang="ms"><head><meta charset="UTF-8" /><title>Laporan Tahunan ${unitKey.toUpperCase()} (${year})</title><style>body{font-family:system-ui,sans-serif;color:#0f172a;margin:32px}h1{color:#1e2a78}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}.card{border:1px solid #cbd5e1;border-radius:8px;padding:12px;background:#f8fafc;font-size:13px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left}th{background:#f1f5f9}</style></head><body><h1>Pelaporan Tahunan Automatik — Unit ${unitKey.toUpperCase()} (${year})</h1><div class="grid"><div class="card"><b>Kewangan</b><div>Pendapatan: RM ${r.finance.income.toFixed(2)}</div><div>Perbelanjaan: RM ${r.finance.expense.toFixed(2)}</div><div>Baki: RM ${r.finance.balance.toFixed(2)} (${r.finance.spentPct}%)</div></div><div class="card"><b>Keahlian</b><div>Jumlah: ${r.members.total} (${r.members.active} Aktif)</div><div>Ada Bayaran: ${r.members.paid}</div><div>Tiada Bayaran: ${r.members.unpaid}</div></div><div class="card"><b>Aktiviti</b><div>Takwim: ${r.activities.plannedCount}</div><div>OPR: ${r.activities.executedCount}</div><div>Kadar: ${r.activities.completionPct}%</div></div></div><table><thead><tr><th>Tarikh</th><th>Program</th><th>Sumber</th><th>Status</th></tr></thead><tbody>${r.activities.rows.map(a => `<tr><td>${escapeAttr(a.date)}</td><td>${escapeAttr(a.title)}</td><td>${escapeAttr(a.source)}</td><td>${escapeAttr(a.status)}</td></tr>`).join('')}</tbody></table></body></html>`;
+      const html = `<!DOCTYPE html><html lang="ms"><head><meta charset="UTF-8" /><title>Laporan Tahunan ${escapeHtml(unitKey.toUpperCase())} (${escapeHtml(year)})</title><style>body{font-family:system-ui,sans-serif;color:#0f172a;margin:32px}h1{color:#1e2a78}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}.card{border:1px solid #cbd5e1;border-radius:8px;padding:12px;background:#f8fafc;font-size:13px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left}th{background:#f1f5f9}</style></head><body><h1>Pelaporan Tahunan Automatik — Unit ${escapeHtml(unitKey.toUpperCase())} (${escapeHtml(year)})</h1><div class="grid"><div class="card"><b>Kewangan</b><div>Pendapatan: RM ${escapeHtml(r.finance.income.toFixed(2))}</div><div>Perbelanjaan: RM ${escapeHtml(r.finance.expense.toFixed(2))}</div><div>Baki: RM ${escapeHtml(r.finance.balance.toFixed(2))} (${escapeHtml(r.finance.spentPct)}%)</div></div><div class="card"><b>Keahlian</b><div>Jumlah: ${escapeHtml(r.members.total)} (${escapeHtml(r.members.active)} Aktif)</div><div>Ada Bayaran: ${escapeHtml(r.members.paid)}</div><div>Tiada Bayaran: ${escapeHtml(r.members.unpaid)}</div></div><div class="card"><b>Aktiviti</b><div>Takwim: ${escapeHtml(r.activities.plannedCount)}</div><div>OPR: ${escapeHtml(r.activities.executedCount)}</div><div>Kadar: ${escapeHtml(r.activities.completionPct)}%</div></div></div><table><thead><tr><th>Tarikh</th><th>Program</th><th>Sumber</th><th>Status</th></tr></thead><tbody>${r.activities.rows.map(a => `<tr><td>${escapeHtml(a.date)}</td><td>${escapeHtml(a.title)}</td><td>${escapeHtml(a.source)}</td><td>${escapeHtml(a.status)}</td></tr>`).join('')}</tbody></table></body></html>`;
       downloadBlob(new Blob(['\uFEFF' + html], { type: 'text/html;charset=utf-8;' }), `SIPK-KENT_${unitKey}_laporan_tahunan_${year}.html`);
       addAudit(`Muat turun Laporan Tahunan HTML (${unitKey.toUpperCase()}, ${year})`, unitKey);
       showToast('Fail Laporan Tahunan (HTML) berjaya dimuat turun.');
@@ -1369,7 +1382,7 @@
       });
       const years = Array.from(yearsSet).sort((a, b) => b.localeCompare(a));
       const prevYear = yearSelect.value || 'all';
-      yearSelect.innerHTML = `<option value="all">Semua Tahun</option>` + years.map((y) => `<option value="${y}">${y}</option>`).join('');
+      yearSelect.innerHTML = `<option value="all">Semua Tahun</option>` + years.map((y) => `<option value="${escapeAttr(y)}">${escapeHtml(y)}</option>`).join('');
       yearSelect.value = years.includes(prevYear) || prevYear === 'all' ? prevYear : 'all';
       const selectedYear = yearSelect.value;
 
@@ -1381,9 +1394,9 @@
       });
       const rate = totalPlanned > 0 ? Math.min(100, Math.round((totalExecuted / totalPlanned) * 100)) : (totalExecuted > 0 ? 100 : 0);
       kpiGrid.innerHTML = `
-        <div class="border rounded p-4 bg-slate-50"><div class="text-[11px] text-slate-500 uppercase font-semibold">Jumlah Program Dirancang (Takwim)</div><div class="text-2xl font-extrabold text-portal mt-1">${totalPlanned}</div></div>
-        <div class="border rounded p-4 bg-emerald-50/70"><div class="text-[11px] text-emerald-700 uppercase font-semibold">Jumlah Program Dilaksanakan (OPR)</div><div class="text-2xl font-extrabold text-emerald-700 mt-1">${totalExecuted}</div></div>
-        <div class="border rounded p-4 bg-amber-50/70"><div class="text-[11px] text-amber-800 uppercase font-semibold">Kadar Pelaksanaan (%)</div><div class="text-2xl font-extrabold text-amber-800 mt-1">${rate}%</div></div>
+        <div class="border rounded p-4 bg-slate-50"><div class="text-[11px] text-slate-500 uppercase font-semibold">Jumlah Program Dirancang (Takwim)</div><div class="text-2xl font-extrabold text-portal mt-1">${escapeHtml(totalPlanned)}</div></div>
+        <div class="border rounded p-4 bg-emerald-50/70"><div class="text-[11px] text-emerald-700 uppercase font-semibold">Jumlah Program Dilaksanakan (OPR)</div><div class="text-2xl font-extrabold text-emerald-700 mt-1">${escapeHtml(totalExecuted)}</div></div>
+        <div class="border rounded p-4 bg-amber-50/70"><div class="text-[11px] text-amber-800 uppercase font-semibold">Kadar Pelaksanaan (%)</div><div class="text-2xl font-extrabold text-amber-800 mt-1">${escapeHtml(rate)}%</div></div>
       `;
     }
 
@@ -1391,9 +1404,9 @@
       const tbody = document.getElementById('assignedRoleResetBody'); if (!tbody) return;
       tbody.innerHTML = ASSIGNED_ROLE_ACCOUNTS.map(acc => `
         <tr class="hover:bg-slate-50">
-          <td class="py-2.5 px-3 font-bold text-portal whitespace-nowrap">${escapeAttr(acc.roleLabel)}</td>
-          <td class="py-2.5 px-3 font-medium text-slate-900">${escapeAttr(acc.name)}</td>
-          <td class="py-2.5 px-3 font-mono text-slate-600">${escapeAttr(acc.refCode)}</td>
+          <td class="py-2.5 px-3 font-bold text-portal whitespace-nowrap">${escapeHtml(acc.roleLabel)}</td>
+          <td class="py-2.5 px-3 font-medium text-slate-900">${escapeHtml(acc.name)}</td>
+          <td class="py-2.5 px-3 font-mono text-slate-600">${escapeHtml(acc.refCode)}</td>
           <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">Urus di Supabase Auth</span></td>
         </tr>`).join('');
     }
@@ -1454,40 +1467,59 @@
 
     function renderMainHub(user) {
       const unitModules = (key) => [
-        { label: 'Senarai ahli', fn: `openUnitModule('${key}','sec-members')` },
-        { label: 'Kewangan dan perbelanjaan', fn: `openUnitModule('${key}','sec-finance')` },
-        { label: 'Carta organisasi', fn: `openUnitModule('${key}','sec-org')` },
-        { label: 'Takwim tahunan', fn: `openUnitModule('${key}','sec-calendar')` },
-        { label: 'Opr dan dokumentasi', fn: `openUnitModule('${key}','sec-opr')` },
-        { label: 'Laporan dan audit', fn: `openUnitModule('${key}','sec-annual-audit')` },
-        { label: 'Modul perkhidmatan', fn: `openUnitModule('${key}','sec-services')` }
+        { label: 'Senarai ahli', unit: key, section: 'sec-members' },
+        { label: 'Kewangan dan perbelanjaan', unit: key, section: 'sec-finance' },
+        { label: 'Carta organisasi', unit: key, section: 'sec-org' },
+        { label: 'Takwim tahunan', unit: key, section: 'sec-calendar' },
+        { label: 'Opr dan dokumentasi', unit: key, section: 'sec-opr' },
+        { label: 'Laporan dan audit', unit: key, section: 'sec-annual-audit' },
+        { label: 'Modul perkhidmatan', unit: key, section: 'sec-services' }
       ];
       const cards = [
-        { key: 'upsk', title: 'DASHBOARD UPSK', desc: 'Unit Psikologi & Kaunseling', modules: unitModules('upsk'), icon: 'heart-handshake', bg: 'bg-sky-100 text-sky-900', allowed: canAccessUnit(user, 'upsk'), onClick: "openUnitDashboard('upsk')" },
-        { key: 'akrab', title: 'DASHBOARD AKRAB', desc: 'Rakan Pembimbing Perkhidmatan Awam', modules: unitModules('akrab'), icon: 'users', bg: 'bg-emerald-100 text-emerald-900', allowed: canAccessUnit(user, 'akrab'), onClick: "openUnitDashboard('akrab')" },
-        { key: 'prsd', title: 'DASHBOARD PRSD', desc: 'Pembimbing Rakan Siswa Pendidik', modules: unitModules('prsd'), icon: 'graduation-cap', bg: 'bg-indigo-100 text-indigo-900', allowed: canAccessUnit(user, 'prsd'), onClick: "openUnitDashboard('prsd')" },
-        { key: 'accounts', title: 'PENTADBIRAN SISTEM', desc: 'Akaun, Kata Laluan & Audit', modules: [{ label: 'Tukar Kata Laluan Auth', fn: "switchViewMode('accounts')" }, { label: 'Log Audit Keselamatan', fn: "switchViewMode('accounts')" }, { label: 'Eksport Backup JSON', fn: 'exportUnitJson()' }], icon: 'shield-check', bg: 'bg-amber-100 text-amber-900', allowed: true, onClick: "switchViewMode('accounts')" }
+        { key: 'upsk', title: 'DASHBOARD UPSK', desc: 'Unit Psikologi & Kaunseling', modules: unitModules('upsk'), icon: 'heart-handshake', bg: 'bg-sky-100 text-sky-900', allowed: canAccessUnit(user, 'upsk'), action: 'unit', unit: 'upsk' },
+        { key: 'akrab', title: 'DASHBOARD AKRAB', desc: 'Rakan Pembimbing Perkhidmatan Awam', modules: unitModules('akrab'), icon: 'users', bg: 'bg-emerald-100 text-emerald-900', allowed: canAccessUnit(user, 'akrab'), action: 'unit', unit: 'akrab' },
+        { key: 'prsd', title: 'DASHBOARD PRSD', desc: 'Pembimbing Rakan Siswa Pendidik', modules: unitModules('prsd'), icon: 'graduation-cap', bg: 'bg-indigo-100 text-indigo-900', allowed: canAccessUnit(user, 'prsd'), action: 'unit', unit: 'prsd' },
+        { key: 'accounts', title: 'PENTADBIRAN SISTEM', desc: 'Akaun, Kata Laluan & Audit', modules: [{ label: 'Tukar Kata Laluan Auth', action: 'accounts' }, { label: 'Log Audit Keselamatan', action: 'accounts' }, { label: 'Eksport Backup JSON', action: 'backup' }], icon: 'shield-check', bg: 'bg-amber-100 text-amber-900', allowed: true, action: 'accounts' }
       ];
       document.getElementById('mainHubGrid').innerHTML = cards.map(c => `
         <div class="hub-tile ${c.allowed ? '' : 'is-disabled opacity-45'}">
           <div>
             <div class="flex items-start justify-between gap-2">
-              <div><button type="button" ${c.allowed ? `onclick="${c.onClick}"` : 'disabled'} class="block text-left text-base font-extrabold uppercase tracking-wide text-portal ${c.allowed ? 'hover:underline cursor-pointer' : 'cursor-not-allowed'}">${c.title}</button><p class="text-xs text-slate-600 mt-0.5">${c.desc}</p></div>
-              <div class="portal-icon ${c.bg}"><i data-lucide="${c.icon}" class="w-6 h-6"></i></div>
+              <div><button type="button" ${c.allowed ? `data-hub-action="${escapeAttr(c.action)}" data-hub-unit="${escapeAttr(c.unit || '')}" class="hub-card-trigger block text-left text-base font-extrabold uppercase tracking-wide text-portal hover:underline cursor-pointer"` : 'disabled class="block text-left text-base font-extrabold uppercase tracking-wide text-portal cursor-not-allowed"'}>${escapeHtml(c.title)}</button><p class="text-xs text-slate-600 mt-0.5">${escapeHtml(c.desc)}</p></div>
+              <div class="portal-icon ${escapeAttr(c.bg)}"><i data-lucide="${escapeAttr(c.icon)}" class="w-6 h-6"></i></div>
             </div>
-            <ul class="mt-4 pt-3 border-t border-slate-200/80 space-y-0.5">${c.modules.map(m => `<li><button type="button" ${c.allowed ? `onclick="${m.fn}"` : 'disabled'} class="hub-module-btn ${c.allowed ? 'cursor-pointer' : 'cursor-not-allowed'}"><span class="flex items-center gap-1.5"><span class="text-slate-400 text-xs">•</span><span>${m.label}</span></span></button></li>`).join('')}</ul>
+            <ul class="mt-4 pt-3 border-t border-slate-200/80 space-y-0.5">${c.modules.map(m => `<li><button type="button" ${c.allowed ? `data-mod-action="${escapeAttr(m.action || 'module')}" data-mod-unit="${escapeAttr(m.unit || '')}" data-mod-section="${escapeAttr(m.section || '')}" class="hub-module-btn cursor-pointer"` : 'disabled class="hub-module-btn cursor-not-allowed"'}><span class="flex items-center gap-1.5"><span class="text-slate-400 text-xs">•</span><span>${escapeHtml(m.label)}</span></span></button></li>`).join('')}</ul>
           </div>
-          <div class="mt-4 pt-2 border-t border-slate-200/70 flex items-center justify-between text-xs font-semibold"><span class="text-slate-400">IPG Kampus Kent</span>${c.allowed ? `<button type="button" onclick="${c.onClick}" class="text-blue-700 hover:underline cursor-pointer">Buka Dashboard →</button>` : `<span class="text-slate-400">Akses Terhad</span>`}</div>
+          <div class="mt-4 pt-2 border-t border-slate-200/70 flex items-center justify-between text-xs font-semibold"><span class="text-slate-400">IPG Kampus Kent</span>${c.allowed ? `<button type="button" data-hub-action="${escapeAttr(c.action)}" data-hub-unit="${escapeAttr(c.unit || '')}" class="hub-card-trigger text-blue-700 hover:underline cursor-pointer">Buka Dashboard →</button>` : `<span class="text-slate-400">Akses Terhad</span>`}</div>
         </div>
       `).join('');
+
+      document.querySelectorAll('#mainHubGrid .hub-card-trigger').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const act = btn.dataset.hubAction;
+          const unit = btn.dataset.hubUnit;
+          if (act === 'unit' && unit) openUnitDashboard(unit);
+          else if (act === 'accounts') switchViewMode('accounts');
+        });
+      });
+      document.querySelectorAll('#mainHubGrid .hub-module-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const act = btn.dataset.modAction;
+          const unit = btn.dataset.modUnit;
+          const sec = btn.dataset.modSection;
+          if (act === 'module' && unit) openUnitModule(unit, sec);
+          else if (act === 'accounts') switchViewMode('accounts');
+          else if (act === 'backup') exportUnitJson();
+        });
+      });
 
       const totalMembers = ['upsk', 'akrab', 'prsd'].reduce((s, k) => s + state.units[k].members.length, 0);
       const totalOpr = ['upsk', 'akrab', 'prsd'].reduce((s, k) => s + state.units[k].opr.length, 0);
       const totalDocs = ['upsk', 'akrab', 'prsd'].reduce((s, k) => s + state.units[k].docs.length, 0);
       document.getElementById('mainHubStrip').innerHTML = `
-        <div class="flex items-center justify-between md:border-r md:border-slate-200 md:pr-3"><span>Jumlah Ahli Keseluruhan (3 Unit)</span><strong class="text-portal">${totalMembers} Ahli</strong></div>
-        <div class="flex items-center justify-between md:border-r md:border-slate-200 md:pr-3"><span>Dokumentasi OPR & Fail Rasmi</span><strong class="text-portal">${totalOpr} OPR • ${totalDocs} Fail</strong></div>
-        <div class="flex items-center justify-between"><span>Log Audit Aktif</span><strong class="text-portal">${state.audit.length} Rekod</strong></div>
+        <div class="flex items-center justify-between md:border-r md:border-slate-200 md:pr-3"><span>Jumlah Ahli Keseluruhan (3 Unit)</span><strong class="text-portal">${escapeHtml(totalMembers)} Ahli</strong></div>
+        <div class="flex items-center justify-between md:border-r md:border-slate-200 md:pr-3"><span>Dokumentasi OPR & Fail Rasmi</span><strong class="text-portal">${escapeHtml(totalOpr)} OPR • ${escapeHtml(totalDocs)} Fail</strong></div>
+        <div class="flex items-center justify-between"><span>Log Audit Aktif</span><strong class="text-portal">${escapeHtml(state.audit.length)} Rekod</strong></div>
       `;
       renderProgramAnalysis();
     }
@@ -1512,7 +1544,7 @@
         { title: 'LAPORAN & AUDIT', icon: 'bar-chart-3', bg: 'bg-rose-100 text-rose-900', rows: [{ type: 'link', label: `Pelaporan Tahunan Automatik (${currentYear})`, fn: "switchViewMode('detail','sec-annual-audit')" }, { type: 'link', label: 'Muat Turun CSV Tahunan', fn: 'exportAnnualReportCsv()' }, { type: 'link', label: 'Muat Turun Laporan Tahunan (HTML)', fn: 'downloadAnnualReportHtml()' }, { type: 'link', label: 'Eksport CSV Ahli', fn: 'exportMembersCsv()' }, { type: 'link', label: 'Backup JSON Unit', fn: 'exportUnitJson()' }, { type: 'link', label: `Log Audit Keselamatan (${state.audit.length})`, fn: "switchViewMode('accounts')" }] },
         { title: 'MODUL PERKHIDMATAN', icon: 'book-open', bg: 'bg-teal-100 text-teal-900', rows: [{ type: 'link', label: `Senarai Panduan Perkhidmatan (${unit.services.length})`, fn: "switchViewMode('detail','sec-services')" }, { type: 'link', label: 'Tambah Modul Perkhidmatan', fn: 'openServiceModal()', mutation: true }] }
       ];
-      document.getElementById('portalGrid').innerHTML = tiles.map(t => `<div class="portal-tile"><div class="flex items-start justify-between gap-3"><h3 class="text-sm font-extrabold uppercase tracking-wide text-portal leading-snug">${t.title}</h3><div class="portal-icon ${t.bg}"><i data-lucide="${t.icon}" class="w-7 h-7"></i></div></div><ul class="mt-3 space-y-1">${t.rows.map(r => r.type === 'link' ? `<li class="${r.mutation ? 'auth-mutation-only' : ''} flex items-start gap-1.5"><span class="text-slate-500 text-xs mt-1">•</span><button type="button" class="portal-link" onclick="${r.fn}">${r.label}</button></li>` : `<li class="flex items-start gap-1.5"><span class="text-slate-400 text-xs mt-1">▸</span><span class="portal-muted">${r.label}</span></li>`).join('')}</ul></div>`).join('');
+      document.getElementById('portalGrid').innerHTML = tiles.map(t => `<div class="portal-tile"><div class="flex items-start justify-between gap-3"><h3 class="text-sm font-extrabold uppercase tracking-wide text-portal leading-snug">${escapeHtml(t.title)}</h3><div class="portal-icon ${escapeAttr(t.bg)}"><i data-lucide="${escapeAttr(t.icon)}" class="w-7 h-7"></i></div></div><ul class="mt-3 space-y-1">${t.rows.map(r => r.type === 'link' ? `<li class="${r.mutation ? 'auth-mutation-only' : ''} flex items-start gap-1.5"><span class="text-slate-500 text-xs mt-1">•</span><button type="button" class="portal-link" onclick="${escapeAttr(r.fn)}">${escapeHtml(r.label)}</button></li>` : `<li class="flex items-start gap-1.5"><span class="text-slate-400 text-xs mt-1">▸</span><span class="portal-muted">${escapeHtml(r.label)}</span></li>`).join('')}</ul></div>`).join('');
     }
 
     function downloadBlob(blob, filename) {
@@ -1616,7 +1648,7 @@
         <input id="finDate" type="date" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.date || new Date().toISOString().slice(0,10))}" />
         <input id="finDesc" type="text" placeholder="Butiran transaksi" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.desc || '')}" />
         <select id="finType" class="w-full border rounded px-3 py-2"><option value="income" ${(existing?.type || 'income') === 'income' ? 'selected' : ''}>Peruntukan / Pendapatan</option><option value="expense" ${existing?.type === 'expense' ? 'selected' : ''}>Perbelanjaan</option></select>
-        <input id="finAmount" type="number" step="0.01" min="0" placeholder="Jumlah (RM)" class="w-full border rounded px-3 py-2" value="${existing ? Number(existing.amount) : ''}" />
+        <input id="finAmount" type="number" step="0.01" min="0" placeholder="Jumlah (RM)" class="w-full border rounded px-3 py-2" value="${existing ? escapeAttr(Number(existing.amount)) : ''}" />
       `, async () => {
         if (!requireAuthForSensitiveOp('menyimpan rekod kewangan')) return;
         const desc = document.getElementById('finDesc').value.trim(); const amount = parseFloat(document.getElementById('finAmount').value);
@@ -1768,17 +1800,17 @@
       document.getElementById('memberTableBody').innerHTML = filtered.length
         ? filtered.map(({ m, idx, dept }, rowIdx) => `
             <tr class="hover:bg-slate-50">
-              <td class="py-2.5 px-2 font-semibold text-slate-500">${rowIdx + 1}</td>
-              <td class="py-2.5 px-2 font-medium text-slate-900">${escapeAttr(m.name)}</td>
-              <td class="py-2.5 px-2 text-slate-600 whitespace-nowrap">${escapeAttr(formatDateDmy(m.regDate))}</td>
-              <td class="py-2.5 px-2 text-slate-700">${escapeAttr(dept)}</td>
+              <td class="py-2.5 px-2 font-semibold text-slate-500">${escapeHtml(rowIdx + 1)}</td>
+              <td class="py-2.5 px-2 font-medium text-slate-900">${escapeHtml(m.name)}</td>
+              <td class="py-2.5 px-2 text-slate-600 whitespace-nowrap">${escapeHtml(formatDateDmy(m.regDate))}</td>
+              <td class="py-2.5 px-2 text-slate-700">${escapeHtml(dept)}</td>
               <td class="py-2.5 px-2">
-                <span class="px-2 py-0.5 rounded text-xs font-semibold ${m.status === 'Aktif' ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-700'}">${escapeAttr(m.status || 'Aktif')}</span>
+                <span class="px-2 py-0.5 rounded text-xs font-semibold ${m.status === 'Aktif' ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-700'}">${escapeHtml(m.status || 'Aktif')}</span>
               </td>
               <td class="py-2.5 px-2 no-print text-right whitespace-nowrap space-x-2">
-                <button type="button" onclick="openMemberModal(${idx}, true)" class="text-slate-600 hover:text-portal" title="Lihat">🔍</button>
-                <button type="button" onclick="openMemberModal(${idx}, false)" class="auth-mutation-only text-portal hover:underline font-medium">Edit</button>
-                <button type="button" onclick="deleteMember(${idx})" class="auth-mutation-only text-red-600 hover:underline font-medium">Padam</button>
+                <button type="button" onclick="openMemberModal(${Number(idx)}, true)" class="text-slate-600 hover:text-portal" title="Lihat">🔍</button>
+                <button type="button" onclick="openMemberModal(${Number(idx)}, false)" class="auth-mutation-only text-portal hover:underline font-medium">Edit</button>
+                <button type="button" onclick="deleteMember(${Number(idx)})" class="auth-mutation-only text-red-600 hover:underline font-medium">Padam</button>
               </td>
             </tr>`).join('')
         : '<tr><td colspan="6" class="py-4 px-2 text-slate-500">Tiada rekod ahli sepadan atau belum didaftarkan.</td></tr>';
@@ -1828,7 +1860,7 @@
       (unit.members || []).forEach(m => Object.keys(m.fees || {}).forEach(k => { const y = extractYear(k); if (y) yearsSet.add(y); }));
       const years = Array.from(yearsSet).sort((a, b) => b.localeCompare(a));
       const prevYear = yearSel.value;
-      yearSel.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
+      yearSel.innerHTML = years.map(y => `<option value="${escapeAttr(y)}">${escapeHtml(y)}</option>`).join('');
       yearSel.value = years.includes(prevYear) ? prevYear : curYear;
       const year = yearSel.value;
 
@@ -1853,15 +1885,15 @@
               const key = `${year}-${String(i + 1).padStart(2, '0')}`;
               const paid = Boolean((m.fees || {})[key]);
               return `<td class="py-2 px-1 text-center">
-                <button type="button" onclick="toggleFeeMonthCell(${idx}, '${year}', ${i})" class="w-7 h-7 rounded font-bold transition ${paid ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'text-rose-400 hover:bg-rose-50'}" title="${MONTHS_SHORT[i]} ${year}">
+                <button type="button" onclick="toggleFeeMonthCell(${Number(idx)}, '${escapeAttr(year)}', ${Number(i)})" class="w-7 h-7 rounded font-bold transition ${paid ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'text-rose-400 hover:bg-rose-50'}" title="${escapeAttr(MONTHS_SHORT[i])} ${escapeAttr(year)}">
                   ${paid ? '1' : '✕'}
                 </button>
               </td>`;
             }).join('');
             return `<tr class="hover:bg-slate-50">
-              <td class="py-2.5 px-2 font-semibold text-slate-900">${escapeAttr(m.name)}</td>
-              <td class="py-2.5 px-2 text-slate-600">${escapeAttr(dept)}</td>
-              <td class="py-2.5 px-2 text-slate-700">${year}</td>
+              <td class="py-2.5 px-2 font-semibold text-slate-900">${escapeHtml(m.name)}</td>
+              <td class="py-2.5 px-2 text-slate-600">${escapeHtml(dept)}</td>
+              <td class="py-2.5 px-2 text-slate-700">${escapeHtml(year)}</td>
               ${cells}
             </tr>`;
           }).join('')
@@ -1929,7 +1961,7 @@
       const dayOptions = Array.from({ length: 31 }, (_, i) => i + 1)
         .map(d => `<option value="${d}" ${d === parts.day ? 'selected' : ''}>${d}</option>`).join('');
       const monthOptions = MONTHS_MS
-        .map((m, i) => `<option value="${i + 1}" ${(i + 1) === parts.month ? 'selected' : ''}>${m}</option>`).join('');
+        .map((m, i) => `<option value="${i + 1}" ${(i + 1) === parts.month ? 'selected' : ''}>${escapeHtml(m)}</option>`).join('');
       const yearOptions = years
         .map(y => `<option value="${y}" ${y === parts.year ? 'selected' : ''}>${y}</option>`).join('');
 
@@ -2046,7 +2078,7 @@
       openModal(existing ? 'Kemaskini Modul Perkhidmatan' : 'Tambah Modul Perkhidmatan', `
         <input id="svcTitle" type="text" placeholder="Tajuk panduan / modul perkhidmatan" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.title || '')}" />
         <input id="svcCategory" type="text" placeholder="Kategori (cth: SOP, Borang, Garis Panduan)" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.category || 'Garis Panduan')}" />
-        <textarea id="svcDesc" rows="3" placeholder="Ringkasan skop perkhidmatan" class="w-full border rounded px-3 py-2">${escapeAttr(existing?.desc || '')}</textarea>
+        <textarea id="svcDesc" rows="3" placeholder="Ringkasan skop perkhidmatan" class="w-full border rounded px-3 py-2">${escapeHtml(existing?.desc || '')}</textarea>
         <input id="svcFile" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx" class="w-full border rounded px-3 py-2" />
       `, async () => {
         if (!requireAuthForSensitiveOp('menyimpan modul perkhidmatan')) return;
@@ -2091,7 +2123,7 @@
     function renderServicesOnly() {
       const unit = state.units[state.activeUnit]; const box = document.getElementById('serviceList'); if (!box) return;
       box.innerHTML = unit.services.length
-        ? unit.services.map((s, i) => `<div class="border p-4 bg-slate-50 flex flex-col justify-between gap-3"><div><div class="text-[11px] font-bold uppercase text-portal">${escapeAttr(s.category)}</div><div class="font-bold text-slate-900 mt-0.5">${escapeAttr(s.title)}</div><p class="text-xs text-slate-600 mt-1">${escapeAttr(s.desc)}</p><div class="text-[11px] text-slate-400 mt-2">Kemaskini: ${escapeAttr(s.updatedAt || '-')}</div></div><div class="no-print flex flex-wrap items-center justify-between gap-2 pt-2 border-t text-xs">${s.storagePath ? `<button type="button" onclick="downloadServiceFile(${i})" class="bg-navy text-white px-2.5 py-1 rounded">Muat Turun (${escapeAttr(s.fileName || 'Fail')})</button>` : `<span class="text-slate-400">Tiada fail</span>`}<div class="space-x-2 auth-mutation-only"><button type="button" onclick="openServiceModal(${i})" class="text-portal hover:underline">Edit</button><button type="button" onclick="deleteService(${i})" class="text-red-600 hover:underline">Padam</button></div></div></div>`).join('')
+        ? unit.services.map((s, i) => `<div class="border p-4 bg-slate-50 flex flex-col justify-between gap-3"><div><div class="text-[11px] font-bold uppercase text-portal">${escapeHtml(s.category)}</div><div class="font-bold text-slate-900 mt-0.5">${escapeHtml(s.title)}</div><p class="text-xs text-slate-600 mt-1">${escapeHtml(s.desc)}</p><div class="text-[11px] text-slate-400 mt-2">Kemaskini: ${escapeHtml(s.updatedAt || '-')}</div></div><div class="no-print flex flex-wrap items-center justify-between gap-2 pt-2 border-t text-xs">${s.storagePath ? `<button type="button" onclick="downloadServiceFile(${Number(i)})" class="bg-navy text-white px-2.5 py-1 rounded">Muat Turun (${escapeHtml(s.fileName || 'Fail')})</button>` : `<span class="text-slate-400">Tiada fail</span>`}<div class="space-x-2 auth-mutation-only"><button type="button" onclick="openServiceModal(${Number(i)})" class="text-portal hover:underline">Edit</button><button type="button" onclick="deleteService(${Number(i)})" class="text-red-600 hover:underline">Padam</button></div></div></div>`).join('')
         : '<p class="text-sm text-slate-500">Belum ada modul perkhidmatan direkodkan untuk unit ini.</p>';
     }
 
@@ -2109,7 +2141,10 @@
       document.getElementById('kpiSpentPct').textContent = `${spentPct}%`;
       const canManage = Boolean(supabaseReady && authUserId);
       document.getElementById('financeTableBody').innerHTML = filtered.length
-        ? filtered.map(f => `<tr><td class="py-2">${escapeAttr(f.date)}</td><td>${escapeAttr(f.desc)}</td><td>${f.type === 'income' ? 'Pendapatan' : 'Perbelanjaan'}</td><td class="font-medium">${Number(f.amount).toFixed(2)}</td><td class="no-print text-right text-xs space-x-2">${canManage ? `<button onclick="openFinanceModal('${f.id}')" class="text-portal hover:underline">Edit</button><button onclick="deleteFinance('${f.id}')" class="text-red-600 hover:underline">Padam</button>` : ''}</td></tr>`).join('')
+        ? filtered.map(f => {
+            const safeId = safeJsId(f.id);
+            return `<tr><td class="py-2">${escapeHtml(f.date)}</td><td>${escapeHtml(f.desc)}</td><td>${f.type === 'income' ? 'Pendapatan' : 'Perbelanjaan'}</td><td class="font-medium">${escapeHtml(Number(f.amount).toFixed(2))}</td><td class="no-print text-right text-xs space-x-2">${canManage && safeId ? `<button onclick="openFinanceModal('${safeId}')" class="text-portal hover:underline">Edit</button><button onclick="deleteFinance('${safeId}')" class="text-red-600 hover:underline">Padam</button>` : ''}</td></tr>`;
+          }).join('')
         : '<tr><td colspan="5" class="py-3 text-slate-500">Tiada rekod kewangan.</td></tr>';
       const ctx = document.getElementById('financeChart');
       if (financeChartInstance) financeChartInstance.destroy();
@@ -2120,7 +2155,7 @@
       const unit = state.units[state.activeUnit]; const docFilter = document.getElementById('docFilterType')?.value || 'all';
       const rows = unit.docs.map((d, i) => ({ d, i })).filter(({ d }) => docFilter === 'all' || d.type === docFilter);
       document.getElementById('docTableBody').innerHTML = rows.length
-        ? rows.map(({ d, i }) => `<tr><td class="py-2">${escapeAttr(d.type)}</td><td class="font-medium">${escapeAttr(d.name)}</td><td>${(d.size / 1024).toFixed(1)} KB</td><td class="no-print text-right space-x-2"><button onclick="downloadDoc(${i})" class="text-xs bg-navy text-white px-2.5 py-1 rounded">Muat Turun</button><button onclick="deleteDoc(${i})" class="auth-mutation-only text-xs text-red-600 hover:underline">Padam</button></td></tr>`).join('')
+        ? rows.map(({ d, i }) => `<tr><td class="py-2">${escapeHtml(d.type)}</td><td class="font-medium">${escapeHtml(d.name)}</td><td>${escapeHtml((d.size / 1024).toFixed(1))} KB</td><td class="no-print text-right space-x-2"><button onclick="downloadDoc(${Number(i)})" class="text-xs bg-navy text-white px-2.5 py-1 rounded">Muat Turun</button><button onclick="deleteDoc(${Number(i)})" class="auth-mutation-only text-xs text-red-600 hover:underline">Padam</button></td></tr>`).join('')
         : '<tr><td colspan="4" class="py-3 text-slate-500">Tiada fail sepadan.</td></tr>';
     }
 
@@ -2143,7 +2178,7 @@
         btn.classList.toggle('hidden', !authActive);
       });
 
-      document.getElementById('userBadge').textContent = `${u.email || u.name} (${u.role.toUpperCase()})`;
+      document.getElementById('userBadge').textContent = `${u.email || u.name} (${String(u.role || '').toUpperCase()})`;
       document.getElementById('auditSummary').textContent = `Audit: ${state.audit.length}`;
       document.getElementById('topMenuBtn').classList.toggle('active', viewMode === 'main');
 
@@ -2204,11 +2239,11 @@
       renderMembersOnly(); renderFeeMatrix(); renderPortalGrid(state.activeUnit, unit); renderFinanceOnly(); renderDocsOnly(); renderServicesOnly(); renderAnnualAuditReport();
 
       document.getElementById('orgChartBox').innerHTML = unit.org.length
-        ? unit.org.map((o, i) => `<div class="border p-3 bg-slate-50 flex justify-between gap-3"><div><div class="text-xs text-slate-500 font-semibold">${escapeAttr(o.level)}</div><div class="font-medium">${escapeAttr(o.name)}</div></div><div class="no-print text-xs space-x-2 auth-mutation-only"><button onclick="openOrgModal(${i})" class="text-portal hover:underline">Edit</button><button onclick="deleteOrg(${i})" class="text-red-600 hover:underline">Padam</button></div></div>`).join('')
+        ? unit.org.map((o, i) => `<div class="border p-3 bg-slate-50 flex justify-between gap-3"><div><div class="text-xs text-slate-500 font-semibold">${escapeHtml(o.level)}</div><div class="font-medium">${escapeHtml(o.name)}</div></div><div class="no-print text-xs space-x-2 auth-mutation-only"><button onclick="openOrgModal(${Number(i)})" class="text-portal hover:underline">Edit</button><button onclick="deleteOrg(${Number(i)})" class="text-red-600 hover:underline">Padam</button></div></div>`).join('')
         : '<p class="text-sm text-slate-500">Belum ada carta organisasi.</p>';
 
       document.getElementById('calendarList').innerHTML = unit.calendar.length
-        ? unit.calendar.map((c, i) => `<div class="border p-3 flex justify-between gap-2"><div><div class="text-xs font-bold text-gold">${escapeAttr(c.date)}</div><div class="font-medium mt-1">${escapeAttr(c.title)}</div></div><div class="no-print text-xs space-x-2 auth-mutation-only"><button onclick="openCalendarModal(${i})" class="text-portal hover:underline">Edit</button><button onclick="deleteCalendar(${i})" class="text-red-600 hover:underline">Padam</button></div></div>`).join('')
+        ? unit.calendar.map((c, i) => `<div class="border p-3 flex justify-between gap-2"><div><div class="text-xs font-bold text-gold">${escapeHtml(c.date)}</div><div class="font-medium mt-1">${escapeHtml(c.title)}</div></div><div class="no-print text-xs space-x-2 auth-mutation-only"><button onclick="openCalendarModal(${Number(i)})" class="text-portal hover:underline">Edit</button><button onclick="deleteCalendar(${Number(i)})" class="text-red-600 hover:underline">Padam</button></div></div>`).join('')
         : '<p class="text-sm text-slate-500">Belum ada program takwim tahunan.</p>';
 
       document.getElementById('oprGrid').innerHTML = unit.opr.length
@@ -2223,8 +2258,8 @@
                 alt="${escapeAttr(o.title)}"
               />
               <div class="p-3 flex-1 flex flex-col justify-between gap-2">
-                <div><div class="font-bold text-sm">${escapeAttr(o.title)}</div><div class="text-xs text-slate-500">${escapeAttr(o.date)}</div><p class="text-xs text-slate-600 mt-1">${escapeAttr(o.summary)}</p></div>
-                <div class="no-print flex justify-end auth-mutation-only"><button onclick="deleteOpr(${i})" class="text-xs text-red-600 hover:underline">Padam</button></div>
+                <div><div class="font-bold text-sm">${escapeHtml(o.title)}</div><div class="text-xs text-slate-500">${escapeHtml(o.date)}</div><p class="text-xs text-slate-600 mt-1">${escapeHtml(o.summary)}</p></div>
+                <div class="no-print flex justify-end auth-mutation-only"><button onclick="deleteOpr(${Number(i)})" class="text-xs text-red-600 hover:underline">Padam</button></div>
               </div>
             </div>`).join('')
         : '<p class="text-sm text-slate-500">Belum ada dokumentasi OPR dimuat naik.</p>';
