@@ -203,8 +203,8 @@
           </div>
 
           <div class="flex items-center gap-2 text-xs">
-            <span id="dbSyncBadge" class="px-2.5 py-1 rounded-md bg-emerald-500/20 border border-emerald-300/40 text-emerald-100 font-semibold">
-              Cache Lokal
+            <span id="dbSyncBadge" class="px-2.5 py-1 rounded-md bg-amber-500/30 border border-amber-300 text-amber-100 font-semibold">
+              Luar Talian / Belum Segerak
             </span>
             <span id="headerUnitBadge" class="px-2.5 py-1 rounded-md bg-white/10 border border-white/20 text-amber-200 font-semibold">
               Menu Utama
@@ -232,6 +232,16 @@
     </header>
 
     <main class="flex-1 max-w-[1440px] w-full mx-auto p-4 md:p-5 space-y-4">
+      <!-- JALUR AMARAN LUAR TALIAN / BELUM SEGERAK -->
+      <div id="offlineSyncBanner" class="hidden no-print bg-amber-50 border border-amber-300 text-amber-950 px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 rounded">
+        <span id="offlineSyncBannerText" class="font-medium">
+          Amaran: Data sedang dibaca daripada cache lokal dan belum disegerakkan ke awan.
+        </span>
+        <button type="button" onclick="syncAllFromSupabase(true)" class="bg-amber-700 hover:bg-amber-800 text-white px-3 py-1 rounded font-semibold">
+          Cuba Segerak Semula
+        </button>
+      </div>
+
       <div class="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-300 px-4 py-3 no-print">
         <div>
           <h2 id="unitTitle" class="text-lg font-bold text-portal uppercase tracking-wide">Menu Utama SIPK KENT</h2>
@@ -608,6 +618,7 @@
 
   <script>
     const STORAGE_KEY = 'sipk_kent_state_v8';
+    const PENDING_SYNC_KEY = 'sipk_kent_pending_sync_v1';
     const MONTHS_SHORT = ['Jan', 'Feb', 'Mac', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const MONTHS_MS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
     let financeChartInstance = null;
@@ -615,6 +626,7 @@
     let activeDetailSection = 'all';
     let supabaseReady = false;
     let authUserId = null;
+    let pendingSyncCount = Number(localStorage.getItem(PENDING_SYNC_KEY) || 0);
 
     const oprUrlCache = new Map();
 
@@ -682,6 +694,47 @@
       window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
     }
 
+    function setPendingSync(count) {
+      pendingSyncCount = Math.max(0, Number(count) || 0);
+      localStorage.setItem(PENDING_SYNC_KEY, String(pendingSyncCount));
+      updateSyncStatusUI();
+    }
+
+    function updateSyncStatusUI() {
+      const syncBadge = document.getElementById('dbSyncBadge');
+      const banner = document.getElementById('offlineSyncBanner');
+      const bannerText = document.getElementById('offlineSyncBannerText');
+      const isOnline = navigator.onLine;
+      const needsWarning = !isOnline || !supabaseReady || pendingSyncCount > 0;
+
+      if (syncBadge) {
+        if (!isOnline || pendingSyncCount > 0) {
+          syncBadge.textContent = 'Luar Talian / Belum Segerak';
+          syncBadge.className = 'px-2.5 py-1 rounded-md bg-amber-500/30 border border-amber-300 text-amber-100 font-semibold';
+        } else if (supabaseReady) {
+          syncBadge.textContent = 'Supabase Aktif';
+          syncBadge.className = 'px-2.5 py-1 rounded-md bg-emerald-500/20 border border-emerald-300/40 text-emerald-100 font-semibold';
+        } else {
+          syncBadge.textContent = 'Luar Talian / Belum Segerak';
+          syncBadge.className = 'px-2.5 py-1 rounded-md bg-rose-500/25 border border-rose-300/50 text-rose-100 font-semibold';
+        }
+      }
+
+      if (banner && bannerText) {
+        banner.classList.toggle('hidden', !needsWarning);
+        if (!isOnline) {
+          bannerText.textContent = 'Tiada sambungan internet: data dipaparkan dari cache lokal dan belum disegerakkan ke awan.';
+        } else if (pendingSyncCount > 0) {
+          bannerText.textContent = `Terdapat ${pendingSyncCount} operasi luar talian yang belum disahkan ke awan. Sila tekan "Cuba Segerak Semula".`;
+        } else if (!supabaseReady) {
+          bannerText.textContent = 'Mod Cache Lokal aktif: data tidak disegerakkan ke Supabase Auth (Luar Talian / Belum Segerak).';
+        }
+      }
+    }
+
+    window.addEventListener('online', () => { updateSyncStatusUI(); });
+    window.addEventListener('offline', () => { updateSyncStatusUI(); });
+
     function defaultDepartmentForUnit(unitKey) {
       if (unitKey === 'upsk') return 'Unit Psikologi & Kaunseling (UPsK)';
       if (unitKey === 'prsd') return 'PRSD IPG Kampus Kent';
@@ -744,24 +797,31 @@
     }
 
     async function loadSupabaseSessionAndProfile() {
-      const { data: { session } } = await sb.auth.getSession();
-      if (!session?.user) { supabaseReady = false; authUserId = null; return null; }
-      const { data: profile, error } = await sb
-        .from('user_profiles')
-        .select('user_id, full_name, role, is_active')
-        .eq('user_id', session.user.id)
-        .single();
-      if (error || !profile || !profile.is_active) { supabaseReady = false; authUserId = null; return null; }
-      supabaseReady = true;
-      authUserId = session.user.id;
-      const userObj = { id: profile.user_id, email: session.user.email, username: session.user.email, name: profile.full_name, role: profile.role };
-      if (!state.users.some(u => u.id === userObj.id)) state.users.push(userObj);
-      state.sessionUserId = userObj.id;
-      return userObj;
+      if (!navigator.onLine) { supabaseReady = false; authUserId = null; return null; }
+      try {
+        const { data: { session } } = await sb.auth.getSession();
+        if (!session?.user) { supabaseReady = false; authUserId = null; return null; }
+        const { data: profile, error } = await sb
+          .from('user_profiles')
+          .select('user_id, full_name, role, is_active')
+          .eq('user_id', session.user.id)
+          .single();
+        if (error || !profile || !profile.is_active) { supabaseReady = false; authUserId = null; return null; }
+        supabaseReady = true;
+        authUserId = session.user.id;
+        const userObj = { id: profile.user_id, email: session.user.email, username: session.user.email, name: profile.full_name, role: profile.role };
+        if (!state.users.some(u => u.id === userObj.id)) state.users.push(userObj);
+        state.sessionUserId = userObj.id;
+        return userObj;
+      } catch {
+        supabaseReady = false;
+        authUserId = null;
+        return null;
+      }
     }
 
     async function syncUnitFromSupabase(unitKey) {
-      if (!supabaseReady) return;
+      if (!supabaseReady || !navigator.onLine) return;
       const [members, finance, org, calendar, opr, docs, services] = await Promise.all([
         sb.from('unit_members').select('*').eq('unit_key', unitKey).order('created_at', { ascending: true }),
         sb.from('unit_finance').select('*').eq('unit_key', unitKey).order('tx_date', { ascending: false }),
@@ -794,7 +854,7 @@
     }
 
     async function loadAuditSupabase(limit = 200) {
-      if (!supabaseReady) return;
+      if (!supabaseReady || !navigator.onLine) return;
       const { data, error } = await sb.from('audit_logs').select('actor_label, action, created_at').order('created_at', { ascending: false }).limit(limit);
       if (!error && data) {
         state.audit = data.map(d => ({ time: new Date(d.created_at).toLocaleString('ms-MY'), actor: d.actor_label, action: d.action }));
@@ -802,14 +862,22 @@
     }
 
     async function syncAllFromSupabase(notify = false) {
+      if (!navigator.onLine) {
+        supabaseReady = false;
+        updateSyncStatusUI();
+        if (notify) showToast('Tiada sambungan internet. Data dibaca dari cache lokal.');
+        return;
+      }
       const profile = await loadSupabaseSessionAndProfile();
       if (!profile || !supabaseReady || !authUserId) {
+        updateSyncStatusUI();
         if (notify) showToast('Akses Supabase hanya untuk log masuk e-mel Auth.');
         return;
       }
       const allowedUnits = ['upsk', 'akrab', 'prsd'].filter(k => canAccessUnit(profile, k));
       await Promise.all(allowedUnits.map(k => syncUnitFromSupabase(k)));
       if (['admin', 'kaunselor'].includes(profile.role)) await loadAuditSupabase(200);
+      setPendingSync(0);
       saveState();
       renderApp();
       if (notify) showToast('Data berjaya disegerakkan dengan Supabase.');
@@ -872,8 +940,11 @@
       saveState();
       if (supabaseReady && authUserId) {
         try {
-          await sb.from('audit_logs').insert({ actor_user_id: authUserId, actor_label: actorLabel, action, unit_key: unitKey });
-        } catch {}
+          const { error } = await sb.from('audit_logs').insert({ actor_user_id: authUserId, actor_label: actorLabel, action, unit_key: unitKey });
+          if (error) setPendingSync(pendingSyncCount + 1);
+        } catch {
+          setPendingSync(pendingSyncCount + 1);
+        }
       }
     }
 
@@ -1314,7 +1385,7 @@
         const date = document.getElementById('finDate').value; const type = document.getElementById('finType').value;
         if (!desc || isNaN(amount) || amount <= 0) return showToast('Sila isi butiran dan jumlah yang sah.');
         try {
-          if (supabaseReady) {
+          if (supabaseReady && navigator.onLine) {
             if (existing?.id) await sb.from('unit_finance').update({ tx_date: date, description: desc, tx_type: type, amount }).eq('id', existing.id);
             else await sb.from('unit_finance').insert({ unit_key: unitKey, tx_date: date, description: desc, tx_type: type, amount, created_by: authUserId });
             await syncUnitFromSupabase(unitKey);
@@ -1322,6 +1393,7 @@
             if (existing) { existing.date = date; existing.desc = desc; existing.type = type; existing.amount = amount; }
             else unit.finance.unshift({ id: crypto.randomUUID(), date, desc, type, amount });
             saveState();
+            if (supabaseReady) setPendingSync(pendingSyncCount + 1);
           }
           await addAudit(`${existing ? 'Kemaskini' : 'Tambah'} rekod kewangan (${unitKey.toUpperCase()}): ${desc}`, unitKey);
           closeModal(); renderApp();
@@ -1334,8 +1406,8 @@
       const target = unit.finance.find(f => f.id === id);
       if (!target || !confirm(`Padam rekod kewangan "${target.desc}"?`)) return;
       try {
-        if (supabaseReady && target.id) { await sb.from('unit_finance').delete().eq('id', target.id); await syncUnitFromSupabase(unitKey); }
-        else { unit.finance = unit.finance.filter(f => f.id !== id); saveState(); }
+        if (supabaseReady && navigator.onLine && target.id) { await sb.from('unit_finance').delete().eq('id', target.id); await syncUnitFromSupabase(unitKey); }
+        else { unit.finance = unit.finance.filter(f => f.id !== id); saveState(); if (supabaseReady) setPendingSync(pendingSyncCount + 1); }
         await addAudit(`Padam rekod kewangan (${unitKey.toUpperCase()}): ${target.desc}`, unitKey); renderApp();
       } catch (err) { showToast('Ralat padam: ' + (err.message || err)); }
     }
@@ -1400,7 +1472,7 @@
         const role = existing?.role || 'Ahli';
 
         try {
-          if (supabaseReady) {
+          if (supabaseReady && navigator.onLine) {
             if (existing?.id) {
               await sb.from('unit_members')
                 .update({ full_name: name, role_title: role, member_status: status, fees })
@@ -1415,6 +1487,7 @@
             if (existing) unit.members[editIdx] = entry;
             else unit.members.push(entry);
             saveState();
+            if (supabaseReady) setPendingSync(pendingSyncCount + 1);
           }
           await addAudit(`${existing ? 'Kemaskini' : 'Daftar'} ahli ${name} (${department}, ${formatDateDmy(regDate)})`, unitKey);
           closeModal();
@@ -1427,8 +1500,8 @@
       const unitKey = state.activeUnit; const unit = state.units[unitKey]; const removed = unit.members[idx];
       if (!removed || !confirm(`Padam ahli "${removed.name}"?`)) return;
       try {
-        if (supabaseReady && removed.id) { await sb.from('unit_members').delete().eq('id', removed.id); await syncUnitFromSupabase(unitKey); }
-        else { unit.members.splice(idx, 1); saveState(); }
+        if (supabaseReady && navigator.onLine && removed.id) { await sb.from('unit_members').delete().eq('id', removed.id); await syncUnitFromSupabase(unitKey); }
+        else { unit.members.splice(idx, 1); saveState(); if (supabaseReady) setPendingSync(pendingSyncCount + 1); }
         await addAudit(`Padam ahli ${removed.name} (${unitKey.toUpperCase()})`, unitKey); renderApp();
       } catch (err) { showToast('Ralat padam ahli: ' + (err.message || err)); }
     }
@@ -1495,8 +1568,8 @@
       fees.regDate = m.regDate || new Date().toISOString().slice(0, 10);
 
       try {
-        if (supabaseReady && m.id) { await sb.from('unit_members').update({ fees }).eq('id', m.id); await syncUnitFromSupabase(unitKey); }
-        else { m.fees = fees; saveState(); }
+        if (supabaseReady && navigator.onLine && m.id) { await sb.from('unit_members').update({ fees }).eq('id', m.id); await syncUnitFromSupabase(unitKey); }
+        else { m.fees = fees; saveState(); if (supabaseReady) setPendingSync(pendingSyncCount + 1); }
         await addAudit(`Yuran ${MONTHS_SHORT[monthIdx]} ${year} (${nextPaid ? 'SUDAH BAYAR' : 'BELUM BAYAR'}): ${m.name}`, unitKey);
         renderFeeMatrix();
         renderAnnualAuditReport();
@@ -1587,13 +1660,14 @@
         const level = document.getElementById('orgLevel').value.trim(); const name = document.getElementById('orgName').value.trim();
         if (!level || !name) return showToast('Sila lengkapkan peringkat jawatan dan nama.');
         try {
-          if (supabaseReady) {
+          if (supabaseReady && navigator.onLine) {
             if (existing?.id) await sb.from('unit_org').update({ level_title: level, holder_name: name }).eq('id', existing.id);
             else await sb.from('unit_org').insert({ unit_key: unitKey, level_title: level, holder_name: name, sort_order: unit.org.length });
             await syncUnitFromSupabase(unitKey);
           } else {
             if (existing) unit.org[editIdx] = { ...existing, level, name }; else unit.org.push({ id: crypto.randomUUID(), level, name });
             saveState();
+            if (supabaseReady) setPendingSync(pendingSyncCount + 1);
           }
           await addAudit(`Kemaskini carta organisasi (${unitKey.toUpperCase()}): ${level}`, unitKey); closeModal(); renderApp();
         } catch (err) { showToast('Ralat carta: ' + (err.message || err)); }
@@ -1602,9 +1676,9 @@
     async function deleteOrg(idx) {
       const unitKey = state.activeUnit; const unit = state.units[unitKey]; const item = unit.org[idx];
       if (!item || !confirm('Padam jawatan ini?')) return;
-      if (supabaseReady && item.id) await sb.from('unit_org').delete().eq('id', item.id);
-      else unit.org.splice(idx, 1);
-      await syncUnitFromSupabase(unitKey); saveState(); await addAudit(`Padam carta organisasi (${unitKey.toUpperCase()})`, unitKey); renderApp();
+      if (supabaseReady && navigator.onLine && item.id) { await sb.from('unit_org').delete().eq('id', item.id); await syncUnitFromSupabase(unitKey); }
+      else { unit.org.splice(idx, 1); saveState(); if (supabaseReady) setPendingSync(pendingSyncCount + 1); }
+      await addAudit(`Padam carta organisasi (${unitKey.toUpperCase()})`, unitKey); renderApp();
     }
 
     function openCalendarModal(editIdx = null) {
@@ -1640,13 +1714,14 @@
         const title = document.getElementById('calTitle').value.trim();
         if (!title) return showToast('Sila lengkapkan nama program.');
         try {
-          if (supabaseReady) {
+          if (supabaseReady && navigator.onLine) {
             if (existing?.id) await sb.from('unit_calendar').update({ period_label: date, program_title: title }).eq('id', existing.id);
             else await sb.from('unit_calendar').insert({ unit_key: unitKey, period_label: date, program_title: title, created_by: authUserId });
             await syncUnitFromSupabase(unitKey);
           } else {
             if (existing) unit.calendar[editIdx] = { ...existing, date, title }; else unit.calendar.push({ id: crypto.randomUUID(), date, title });
             saveState();
+            if (supabaseReady) setPendingSync(pendingSyncCount + 1);
           }
           await addAudit(`Kemaskini takwim (${unitKey.toUpperCase()}): ${date} — ${title}`, unitKey); closeModal(); renderApp();
         } catch (err) { showToast('Ralat takwim: ' + (err.message || err)); }
@@ -1655,9 +1730,9 @@
     async function deleteCalendar(idx) {
       const unitKey = state.activeUnit; const unit = state.units[unitKey]; const item = unit.calendar[idx];
       if (!item || !confirm('Padam program ini?')) return;
-      if (supabaseReady && item.id) await sb.from('unit_calendar').delete().eq('id', item.id);
-      else unit.calendar.splice(idx, 1);
-      await syncUnitFromSupabase(unitKey); saveState(); await addAudit(`Padam takwim (${unitKey.toUpperCase()})`, unitKey); renderApp();
+      if (supabaseReady && navigator.onLine && item.id) { await sb.from('unit_calendar').delete().eq('id', item.id); await syncUnitFromSupabase(unitKey); }
+      else { unit.calendar.splice(idx, 1); saveState(); if (supabaseReady) setPendingSync(pendingSyncCount + 1); }
+      await addAudit(`Padam takwim (${unitKey.toUpperCase()})`, unitKey); renderApp();
     }
 
     function openOprModal() {
@@ -1673,13 +1748,14 @@
         try {
           showToast('Memuat naik gambar OPR ke Supabase...');
           const storagePath = await sipkUploadDokumentasiOpr(unitKey, file);
-          if (supabaseReady) {
+          if (supabaseReady && navigator.onLine) {
             await sb.from('unit_opr').insert({ unit_key: unitKey, title, summary, storage_path: storagePath, created_by: authUserId });
             await syncUnitFromSupabase(unitKey);
           } else {
             const signedUrl = await getOprSignedUrl(storagePath);
             state.units[unitKey].opr.unshift({ id: crypto.randomUUID(), title, summary, storagePath, dataUrl: signedUrl, date: new Date().toISOString().slice(0, 10) });
             saveState();
+            if (supabaseReady) setPendingSync(pendingSyncCount + 1);
           }
           await addAudit(`Muat naik OPR (${unitKey.toUpperCase()}): ${title}`, unitKey);
           closeModal(); showToast('Gambar OPR berjaya disimpan ke Supabase.'); renderApp();
@@ -1690,9 +1766,9 @@
       const unitKey = state.activeUnit; const unit = state.units[unitKey]; const item = unit.opr[idx];
       if (!item || !confirm('Padam OPR ini?')) return;
       try { if (item.storagePath) { await sipkDeleteStorageFile('dokumentasi-opr', item.storagePath); oprUrlCache.delete(item.storagePath); } } catch {}
-      if (supabaseReady && item.id) await sb.from('unit_opr').delete().eq('id', item.id);
-      else unit.opr.splice(idx, 1);
-      await syncUnitFromSupabase(unitKey); saveState(); await addAudit(`Padam OPR (${unitKey.toUpperCase()}): ${item.title}`, unitKey); renderApp();
+      if (supabaseReady && navigator.onLine && item.id) { await sb.from('unit_opr').delete().eq('id', item.id); await syncUnitFromSupabase(unitKey); }
+      else { unit.opr.splice(idx, 1); saveState(); if (supabaseReady) setPendingSync(pendingSyncCount + 1); }
+      await addAudit(`Padam OPR (${unitKey.toUpperCase()}): ${item.title}`, unitKey); renderApp();
     }
 
     async function handleDocUpload(ev) {
@@ -1701,12 +1777,13 @@
       try {
         showToast(`Memuat naik ${type} ke Supabase...`);
         const storagePath = await sipkUploadKertasKerja(unitKey, file);
-        if (supabaseReady) {
+        if (supabaseReady && navigator.onLine) {
           await sb.from('unit_docs').insert({ unit_key: unitKey, doc_type: type, file_name: file.name, file_size: file.size, storage_path: storagePath, created_by: authUserId });
           await syncUnitFromSupabase(unitKey);
         } else {
           state.units[unitKey].docs.unshift({ id: crypto.randomUUID(), type, name: file.name, size: file.size, storagePath });
           saveState();
+          if (supabaseReady) setPendingSync(pendingSyncCount + 1);
         }
         await addAudit(`Muat naik ${type} (${unitKey.toUpperCase()}): ${file.name}`, unitKey);
         showToast(`${type} berjaya disimpan ke Supabase.`); renderApp();
@@ -1721,9 +1798,9 @@
       const unitKey = state.activeUnit; const unit = state.units[unitKey]; const doc = unit.docs[idx];
       if (!doc || !confirm('Padam fail ini?')) return;
       try { if (doc.storagePath) await sipkDeleteStorageFile('kertas-kerja', doc.storagePath); } catch {}
-      if (supabaseReady && doc.id) await sb.from('unit_docs').delete().eq('id', doc.id);
-      else unit.docs.splice(idx, 1);
-      await syncUnitFromSupabase(unitKey); saveState(); await addAudit(`Padam fail (${unitKey.toUpperCase()}): ${doc.name}`, unitKey); renderApp();
+      if (supabaseReady && navigator.onLine && doc.id) { await sb.from('unit_docs').delete().eq('id', doc.id); await syncUnitFromSupabase(unitKey); }
+      else { unit.docs.splice(idx, 1); saveState(); if (supabaseReady) setPendingSync(pendingSyncCount + 1); }
+      await addAudit(`Padam fail (${unitKey.toUpperCase()}): ${doc.name}`, unitKey); renderApp();
     }
 
     function openServiceModal(editIdx = null) {
@@ -1745,7 +1822,7 @@
           catch (err) { return showToast('Ralat muat naik fail: ' + (err.message || err)); }
         }
         try {
-          if (supabaseReady) {
+          if (supabaseReady && navigator.onLine) {
             if (existing?.id) await sb.from('unit_services').update({ title, category, description: desc, file_name: fileName || null, storage_path: storagePath || null, updated_at: new Date().toISOString() }).eq('id', existing.id);
             else await sb.from('unit_services').insert({ unit_key: unitKey, title, category, description: desc, file_name: fileName || null, storage_path: storagePath || null, created_by: authUserId });
             await syncUnitFromSupabase(unitKey);
@@ -1753,6 +1830,7 @@
             const item = { id: existing?.id || crypto.randomUUID(), title, category, desc, fileName, storagePath, updatedAt: new Date().toLocaleDateString('ms-MY') };
             if (existing) unit.services[editIdx] = item; else unit.services.unshift(item);
             saveState();
+            if (supabaseReady) setPendingSync(pendingSyncCount + 1);
           }
           await addAudit(`${existing ? 'Kemaskini' : 'Tambah'} Modul Perkhidmatan (${unitKey.toUpperCase()}): ${title}`, unitKey);
           closeModal(); renderApp();
@@ -1768,9 +1846,9 @@
       const unitKey = state.activeUnit; const unit = state.units[unitKey]; const item = unit.services[idx];
       if (!item || !confirm(`Padam modul perkhidmatan "${item.title}"?`)) return;
       try { if (item.storagePath) await sipkDeleteStorageFile('kertas-kerja', item.storagePath); } catch {}
-      if (supabaseReady && item.id) await sb.from('unit_services').delete().eq('id', item.id);
-      else unit.services.splice(idx, 1);
-      await syncUnitFromSupabase(unitKey); saveState(); await addAudit(`Padam Modul Perkhidmatan (${unitKey.toUpperCase()}): ${item.title}`, unitKey); renderApp();
+      if (supabaseReady && navigator.onLine && item.id) { await sb.from('unit_services').delete().eq('id', item.id); await syncUnitFromSupabase(unitKey); }
+      else { unit.services.splice(idx, 1); saveState(); if (supabaseReady) setPendingSync(pendingSyncCount + 1); }
+      await addAudit(`Padam Modul Perkhidmatan (${unitKey.toUpperCase()}): ${item.title}`, unitKey); renderApp();
     }
     function renderServicesOnly() {
       const unit = state.units[state.activeUnit]; const box = document.getElementById('serviceList'); if (!box) return;
@@ -1814,13 +1892,7 @@
       document.getElementById('appView').classList.toggle('hidden', !u);
       if (!u) return;
 
-      const syncBadge = document.getElementById('dbSyncBadge');
-      if (syncBadge) {
-        syncBadge.textContent = supabaseReady ? 'Supabase Aktif' : 'Cache Lokal';
-        syncBadge.className = supabaseReady
-          ? 'px-2.5 py-1 rounded-md bg-emerald-500/20 border border-emerald-300/40 text-emerald-100 font-semibold'
-          : 'px-2.5 py-1 rounded-md bg-slate-500/30 border border-slate-300/30 text-slate-200 font-semibold';
-      }
+      updateSyncStatusUI();
 
       const syncBtn = document.getElementById('syncSupabaseBtn');
       const migBtn = document.getElementById('migrateSupabaseBtn');
