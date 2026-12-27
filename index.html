@@ -78,6 +78,15 @@
     .text-gold { color: var(--gold); }
     .border-gold { border-color: var(--gold); }
 
+    .login-bg-campus {
+      background-image:
+        linear-gradient(135deg, rgba(11, 25, 44, 0.72) 0%, rgba(15, 41, 74, 0.62) 55%, rgba(22, 58, 102, 0.68) 100%),
+        url("./ipg-kent.png");
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
+
     .site-header {
       background: linear-gradient(135deg, var(--navy) 0%, var(--navy-mid) 65%, #163a66 100%);
       border-bottom: 3px solid var(--gold);
@@ -216,8 +225,8 @@
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-navy text-white text-sm px-4 py-3 rounded-lg shadow-lg border-l-4 border-gold"></div>
 
   <!-- SKRIN LOG MASUK -->
-  <section id="loginView" class="min-h-screen flex items-center justify-center p-4 bg-navy">
-    <div class="w-full max-w-lg bg-white rounded-xl shadow-2xl overflow-hidden border-t-4 border-gold">
+  <section id="loginView" class="min-h-screen flex items-center justify-center p-4 login-bg-campus">
+    <div class="w-full max-w-lg bg-white/95 backdrop-blur-md rounded-xl shadow-2xl overflow-hidden border-t-4 border-gold">
       <div class="bg-navy-mid text-white p-6 flex items-center gap-4">
         <div class="header-emblem">
           <img
