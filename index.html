@@ -161,7 +161,7 @@
         <div>
           <div class="text-xs uppercase tracking-widest text-gold font-semibold">IPG Kampus Kent, Tuaran</div>
           <h1 class="text-2xl font-bold mt-1">SIPK KENT</h1>
-          <p class="text-sm text-slate-300 mt-1">Log Masuk Berasaskan Peranan (Admin, Kaunselor, PRSD & AKRAB Kent)</p>
+          <p class="text-sm text-slate-300 mt-1">Log Masuk Berasaskan Peranan (Admin, Kaunselor, PRSD, AKRAB Kent &amp; UPsK)</p>
         </div>
       </div>
       <form id="loginForm" class="p-6 space-y-4">
@@ -566,7 +566,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h4 class="font-bold text-portal uppercase text-sm">Reset ID & Kata Laluan Ahli Peranan</h4>
-              <p class="text-xs text-slate-500">Kaunselor SIPK (Nurul Fildza & Sunarti), AMT / Ahli PRSD & AKRAB Kent</p>
+              <p class="text-xs text-slate-500">Kaunselor SIPK (Nurul Fildza &amp; Sunarti), AMT / Ahli PRSD, AKRAB Kent &amp; Pembantu Operasi UPsK</p>
             </div>
             <button type="button" onclick="resetAllAssignedRolesToDefault()" class="text-xs bg-amber-100 text-amber-900 border border-amber-300 px-3 py-1.5 rounded font-semibold hover:bg-amber-200">Reset Semua ke Lalai</button>
           </div>
@@ -609,6 +609,7 @@
   <script>
     const STORAGE_KEY = 'sipk_kent_state_v8';
     const MONTHS_SHORT = ['Jan', 'Feb', 'Mac', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const MONTHS_MS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
     let financeChartInstance = null;
     let viewMode = 'main';
     let activeDetailSection = 'all';
@@ -622,14 +623,16 @@
       { id: 'u2', username: 'nurul_fildza', passwordHash: 'Sipk@2026', name: 'NURUL FILDZA BINTI KUMIL ABDULLAH', role: 'kaunselor' },
       { id: 'u3', username: 'sunarti_abu', passwordHash: 'Sipk@2026', name: 'SUNARTI BINTI ABU', role: 'kaunselor' },
       { id: 'u4', username: 'amt_prsd', passwordHash: 'Prsd@2026', name: 'AMT / Ahli PRSD', role: 'prsd' },
-      { id: 'u5', username: 'akrab_kent', passwordHash: 'Akrab@2026', name: 'Ahli AKRAB Kent', role: 'akrab' }
+      { id: 'u5', username: 'akrab_kent', passwordHash: 'Akrab@2026', name: 'Ahli AKRAB Kent', role: 'akrab' },
+      { id: 'u6', username: 'jamaliah_derasil', passwordHash: 'Upsk@2026', name: 'JAMALIAH BINTI DERASIL', role: 'upsk' }
     ];
 
     const ASSIGNED_ROLE_ACCOUNTS = [
       { id: 'u2', roleLabel: 'Kaunselor SIPK', name: 'NURUL FILDZA BINTI KUMIL ABDULLAH', defaultUsername: 'nurul_fildza', defaultPassword: 'Sipk@2026', role: 'kaunselor' },
       { id: 'u3', roleLabel: 'Kaunselor SIPK', name: 'SUNARTI BINTI ABU', defaultUsername: 'sunarti_abu', defaultPassword: 'Sipk@2026', role: 'kaunselor' },
       { id: 'u4', roleLabel: 'AMT / Ahli PRSD', name: 'AMT / Ahli PRSD', defaultUsername: 'amt_prsd', defaultPassword: 'Prsd@2026', role: 'prsd' },
-      { id: 'u5', roleLabel: 'AKRAB Kent', name: 'Ahli AKRAB Kent', defaultUsername: 'akrab_kent', defaultPassword: 'Akrab@2026', role: 'akrab' }
+      { id: 'u5', roleLabel: 'AKRAB Kent', name: 'Ahli AKRAB Kent', defaultUsername: 'akrab_kent', defaultPassword: 'Akrab@2026', role: 'akrab' },
+      { id: 'u6', roleLabel: 'Pembantu Operasi UPsK', name: 'JAMALIAH BINTI DERASIL', defaultUsername: 'jamaliah_derasil', defaultPassword: 'Upsk@2026', role: 'upsk' }
     ];
 
     const seedUnit = () => ({ members: [], org: [], calendar: [], finance: [], opr: [], docs: [], services: [] });
@@ -689,6 +692,22 @@
       const dd = String(day).padStart(2, '0');
       const mm = String(month).padStart(2, '0');
       return `${year}-${mm}-${dd}`;
+    }
+
+    function parseCalendarDateParts(raw) {
+      const now = new Date();
+      const fallback = { day: now.getDate(), month: now.getMonth() + 1, year: now.getFullYear() };
+      const s = String(raw || '').trim();
+      if (!s) return fallback;
+
+      const mMs = s.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);
+      if (mMs) {
+        const idx = MONTHS_MS.findIndex(m => m.toLowerCase() === mMs[2].toLowerCase());
+        if (idx !== -1) return { day: Number(mMs[1]), month: idx + 1, year: Number(mMs[3]) };
+      }
+      const mIso = s.match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/);
+      if (mIso) return { day: Number(mIso[3] || 1), month: Number(mIso[2]), year: Number(mIso[1]) };
+      return fallback;
     }
 
     function getMemberNo(member, idx, unitKey) {
@@ -1063,10 +1082,10 @@
     }
     function resetAllAssignedRolesToDefault() {
       const actor = currentUser(); if (!actor || actor.role !== 'admin') return showToast('Hanya Admin Sistem dibenarkan.');
-      if (!confirm('Reset semua 4 akaun peranan ke lalai?')) return;
+      if (!confirm('Reset semua akaun peranan ke lalai?')) return;
       ensureAssignedRoleUsers();
       ASSIGNED_ROLE_ACCOUNTS.forEach(meta => { const t = state.users.find(u => u.id === meta.id); if (t) { t.username = meta.defaultUsername; t.passwordHash = meta.defaultPassword; t.name = meta.name; t.role = meta.role; } });
-      addAudit('Admin reset semua 4 akaun peranan ke lalai'); showToast('Semua 4 akaun direset.'); renderApp();
+      addAudit('Admin reset semua akaun peranan ke lalai'); showToast('Semua akaun peranan direset.'); renderApp();
     }
     function exportAuditJson() {
       downloadBlob(new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), total: state.audit.length, audit: state.audit }, null, 2)], { type: 'application/json' }), 'SIPK-KENT_audit_log.json');
@@ -1243,7 +1262,7 @@
       const found = state.users.find(u => u.username === id && u.passwordHash === pass);
       if (!found) { err.textContent = 'ID Pengguna atau Kata Laluan tidak sah.'; err.classList.remove('hidden'); return; }
       supabaseReady = false; authUserId = null; state.sessionUserId = found.id;
-      if (found.role === 'prsd' || found.role === 'akrab') state.activeUnit = found.role;
+      if (found.role === 'prsd' || found.role === 'akrab' || found.role === 'upsk') state.activeUnit = found.role;
       viewMode = 'main';
       await addAudit('Log masuk (mod lokal) ke SIPK KENT');
       renderApp();
@@ -1579,12 +1598,36 @@
 
     function openCalendarModal(editIdx = null) {
       const unitKey = state.activeUnit; const unit = state.units[unitKey]; const existing = editIdx !== null ? unit.calendar[editIdx] : null;
+      const parts = parseCalendarDateParts(existing?.date);
+      const curYear = new Date().getFullYear();
+      const years = Array.from({ length: 8 }, (_, i) => curYear - 2 + i);
+      if (!years.includes(parts.year)) years.push(parts.year);
+      years.sort((a, b) => a - b);
+
+      const dayOptions = Array.from({ length: 31 }, (_, i) => i + 1)
+        .map(d => `<option value="${d}" ${d === parts.day ? 'selected' : ''}>${d}</option>`).join('');
+      const monthOptions = MONTHS_MS
+        .map((m, i) => `<option value="${i + 1}" ${(i + 1) === parts.month ? 'selected' : ''}>${m}</option>`).join('');
+      const yearOptions = years
+        .map(y => `<option value="${y}" ${y === parts.year ? 'selected' : ''}>${y}</option>`).join('');
+
       openModal(existing ? 'Kemaskini Program Takwim' : 'Tambah Program Takwim Tahunan', `
-        <input id="calMonth" type="text" placeholder="Bulan / Tarikh (cth: 2026-03)" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.date || '')}" />
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Tarikh Program (Tanggal / Bulan / Tahun)</label>
+          <div class="grid grid-cols-3 gap-2">
+            <select id="calDay" class="border rounded px-2.5 py-2 bg-white">${dayOptions}</select>
+            <select id="calMonth" class="border rounded px-2.5 py-2 bg-white">${monthOptions}</select>
+            <select id="calYear" class="border rounded px-2.5 py-2 bg-white">${yearOptions}</select>
+          </div>
+        </div>
         <input id="calTitle" type="text" placeholder="Nama program / aktiviti" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.title || '')}" />
       `, async () => {
-        const date = document.getElementById('calMonth').value.trim(); const title = document.getElementById('calTitle').value.trim();
-        if (!date || !title) return showToast('Sila lengkapkan bulan dan nama program.');
+        const day = Number(document.getElementById('calDay').value);
+        const monthIdx = Number(document.getElementById('calMonth').value) - 1;
+        const year = Number(document.getElementById('calYear').value);
+        const date = `${day} ${MONTHS_MS[monthIdx]} ${year}`;
+        const title = document.getElementById('calTitle').value.trim();
+        if (!title) return showToast('Sila lengkapkan nama program.');
         try {
           if (supabaseReady) {
             if (existing?.id) await sb.from('unit_calendar').update({ period_label: date, program_title: title }).eq('id', existing.id);
@@ -1594,7 +1637,7 @@
             if (existing) unit.calendar[editIdx] = { ...existing, date, title }; else unit.calendar.push({ id: crypto.randomUUID(), date, title });
             saveState();
           }
-          await addAudit(`Kemaskini takwim (${unitKey.toUpperCase()}): ${title}`, unitKey); closeModal(); renderApp();
+          await addAudit(`Kemaskini takwim (${unitKey.toUpperCase()}): ${date} — ${title}`, unitKey); closeModal(); renderApp();
         } catch (err) { showToast('Ralat takwim: ' + (err.message || err)); }
       });
     }
@@ -1830,7 +1873,7 @@
         : '<p class="text-sm text-slate-500">Belum ada carta organisasi.</p>';
 
       document.getElementById('calendarList').innerHTML = unit.calendar.length
-        ? unit.calendar.map((c, i) => `<div class="border p-3 flex justify-between gap-2"><div><div class="text-xs font-bold text-gold">${c.date}</div><div class="font-medium mt-1">${c.title}</div></div><div class="no-print text-xs space-x-2"><button onclick="openCalendarModal(${i})" class="text-portal hover:underline">Edit</button><button onclick="deleteCalendar(${i})" class="text-red-600 hover:underline">Padam</button></div></div>`).join('')
+        ? unit.calendar.map((c, i) => `<div class="border p-3 flex justify-between gap-2"><div><div class="text-xs font-bold text-gold">${escapeAttr(c.date)}</div><div class="font-medium mt-1">${escapeAttr(c.title)}</div></div><div class="no-print text-xs space-x-2"><button onclick="openCalendarModal(${i})" class="text-portal hover:underline">Edit</button><button onclick="deleteCalendar(${i})" class="text-red-600 hover:underline">Padam</button></div></div>`).join('')
         : '<p class="text-sm text-slate-500">Belum ada program takwim tahunan.</p>';
 
       document.getElementById('oprGrid').innerHTML = unit.opr.length
