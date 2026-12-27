@@ -784,8 +784,20 @@
       const cached = oprUrlCache.get(storagePath);
       if (!forceRefresh && cached && cached.expiresAt > now) return cached.url;
       const url = await sipkSignedUrl('dokumentasi-opr', storagePath);
-      oprUrlCache.set(storagePath, { url, expiresAt: now + 50 * 60 * 1000 });
+      oprUrlCache.set(storagePath, { url, expiresAt: now + 45 * 60 * 1000 });
       return url;
+    }
+
+    async function refreshOprImg(imgEl) {
+      const path = imgEl?.dataset?.storagePath;
+      if (!path || imgEl.dataset.retried === '1') return;
+      imgEl.dataset.retried = '1';
+      try {
+        const freshUrl = await getOprSignedUrl(path, true);
+        if (freshUrl) imgEl.src = freshUrl;
+      } catch {
+        imgEl.alt = 'Gagal memuatkan gambar OPR (sila semak sambungan)';
+      }
     }
 
     async function hydrateOprUrlsForUnit(unitKey) {
@@ -1976,9 +1988,10 @@
         ? unit.opr.map((o, i) => `
             <div class="border overflow-hidden flex flex-col">
               <img
-                src="${escapeAttr(o.dataUrl || '')}"
+                src="${escapeAttr(oprUrlCache.get(o.storagePath)?.url || o.dataUrl || '')}"
                 data-storage-path="${escapeAttr(o.storagePath || '')}"
-                onerror="if(this.dataset.storagePath && !this.dataset.retried){this.dataset.retried='1'; getOprSignedUrl(this.dataset.storagePath, true).then(u => { this.src = u; });}"
+                onload="this.dataset.retried='0';"
+                onerror="refreshOprImg(this);"
                 class="w-full h-40 object-cover bg-slate-100"
                 alt="${escapeAttr(o.title)}"
               />
