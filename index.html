@@ -472,6 +472,22 @@
             </table>
           </div>
         </section>
+
+        <!-- MODUL PERKHIDMATAN -->
+        <section id="sec-services" class="bg-white border border-slate-300 p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-portal uppercase">Modul Perkhidmatan</h3>
+              <p class="text-xs text-slate-500">Repositori panduan, SOP, borang &amp; rujukan perkhidmatan unit</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 no-print">
+              <button type="button" onclick="openServiceModal()" class="text-xs bg-navy text-white px-3 py-1.5 rounded">
+                + Tambah Modul Perkhidmatan
+              </button>
+            </div>
+          </div>
+          <div id="serviceList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm"></div>
+        </section>
       </div>
 
       <!-- PENTADBIRAN SISTEM / AKAUN & KESELAMATAN -->
@@ -556,7 +572,7 @@
     const STORAGE_KEY = 'sipk_kent_state_v6';
     let financeChartInstance = null;
     let viewMode = 'main'; // 'main' | 'grid' | 'detail' | 'accounts'
-    let activeDetailSection = 'all'; // 'all' | 'sec-members' | 'sec-finance' | 'sec-org' | 'sec-calendar' | 'sec-opr' | 'sec-docs'
+    let activeDetailSection = 'all'; // 'all' | 'sec-members' | 'sec-finance' | 'sec-org' | 'sec-calendar' | 'sec-opr' | 'sec-docs' | 'sec-services'
 
     const DEFAULT_USERS = [
       { id: 'u1', username: 'admin_kent', passwordHash: 'Kent@2026', name: 'HARRY JADE VICTOR', role: 'admin' },
@@ -607,7 +623,8 @@
       calendar: [],
       finance: [],
       opr: [],
-      docs: []
+      docs: [],
+      services: []
     });
 
     const DEFAULT_STATE = {
@@ -858,7 +875,7 @@
 
     function applyDetailSectionVisibility() {
       const showAll = activeDetailSection === 'all';
-      const sections = ['sec-members', 'sec-finance', 'sec-org', 'sec-calendar', 'sec-opr', 'sec-docs'];
+      const sections = ['sec-members', 'sec-finance', 'sec-org', 'sec-calendar', 'sec-opr', 'sec-docs', 'sec-services'];
       sections.forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -934,6 +951,7 @@
         { label: 'Carta Organisasi', fn: `openUnitModule('${key}','sec-org')` },
         { label: 'Takwim Tahunan', fn: `openUnitModule('${key}','sec-calendar')` },
         { label: 'OPR dan Dokumentasi', fn: `openUnitModule('${key}','sec-opr')` },
+        { label: 'Modul Perkhidmatan', fn: `openUnitModule('${key}','sec-services')` },
         { label: 'Laporan dan Audit', fn: `openUnitDashboard('${key}')` }
       ];
 
@@ -1106,6 +1124,15 @@
             { type: 'link', label: 'Eksport CSV Ahli & Status Yuran', fn: 'exportMembersCsv()' },
             { type: 'link', label: 'Backup JSON Unit', fn: 'exportUnitJson()' },
             { type: 'link', label: `Log Audit Keselamatan (${state.audit.length})`, fn: "switchViewMode('accounts')" }
+          ]
+        },
+        {
+          title: 'MODUL PERKHIDMATAN',
+          icon: 'book-open',
+          bg: 'bg-teal-100 text-teal-900',
+          rows: [
+            { type: 'link', label: `Senarai Panduan Perkhidmatan (${unit.services.length})`, fn: "switchViewMode('detail','sec-services')" },
+            { type: 'link', label: 'Tambah Modul Perkhidmatan', fn: 'openServiceModal()' }
           ]
         }
       ];
@@ -1457,6 +1484,97 @@
       unit.docs.splice(idx, 1); addAudit(`Padam fail (${state.activeUnit.toUpperCase()}): ${doc.name}`); renderApp();
     }
 
+    function openServiceModal(editIdx = null) {
+      const unit = state.units[state.activeUnit];
+      const existing = editIdx !== null ? unit.services[editIdx] : null;
+      openModal(existing ? 'Kemaskini Modul Perkhidmatan' : 'Tambah Modul Perkhidmatan', `
+        <input id="svcTitle" type="text" placeholder="Tajuk panduan / modul perkhidmatan" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.title || '')}" />
+        <input id="svcCategory" type="text" placeholder="Kategori (cth: SOP, Borang, Garis Panduan)" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.category || 'Garis Panduan')}" />
+        <textarea id="svcDesc" rows="3" placeholder="Ringkasan skop perkhidmatan" class="w-full border rounded px-3 py-2">${escapeAttr(existing?.desc || '')}</textarea>
+        <input id="svcFile" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx" class="w-full border rounded px-3 py-2" />
+      `, async () => {
+        const title = document.getElementById('svcTitle').value.trim();
+        const category = document.getElementById('svcCategory').value.trim() || 'Garis Panduan';
+        const desc = document.getElementById('svcDesc').value.trim() || '-';
+        const file = document.getElementById('svcFile').files?.[0];
+        if (!title) return showToast('Sila masukkan tajuk modul perkhidmatan.');
+
+        let storagePath = existing?.storagePath || '';
+        let fileName = existing?.fileName || '';
+        if (file) {
+          try {
+            showToast('Memuat naik fail modul perkhidmatan ke Supabase...');
+            storagePath = await sipkUploadKertasKerja(`${state.activeUnit}/modul-perkhidmatan`, file);
+            fileName = file.name;
+          } catch (err) {
+            return showToast('Ralat muat naik fail: ' + (err.message || err));
+          }
+        }
+
+        const item = { title, category, desc, fileName, storagePath, updatedAt: new Date().toLocaleDateString('ms-MY') };
+        if (existing) {
+          unit.services[editIdx] = item;
+          addAudit(`Kemaskini Modul Perkhidmatan (${state.activeUnit.toUpperCase()}): ${title}`);
+        } else {
+          unit.services.unshift(item);
+          addAudit(`Tambah Modul Perkhidmatan (${state.activeUnit.toUpperCase()}): ${title}`);
+        }
+        closeModal();
+        renderApp();
+      });
+    }
+
+    async function downloadServiceFile(idx) {
+      const item = state.units[state.activeUnit].services[idx];
+      if (!item?.storagePath) return showToast('Tiada fail dilampirkan pada modul ini.');
+      try {
+        const url = await sipkSignedUrl('kertas-kerja', item.storagePath);
+        window.open(url, '_blank');
+        addAudit(`Muat turun fail Modul Perkhidmatan: ${item.title}`);
+        renderApp();
+      } catch (err) {
+        showToast('Gagal menjana pautan fail: ' + (err.message || err));
+      }
+    }
+
+    async function deleteService(idx) {
+      const unit = state.units[state.activeUnit];
+      const item = unit.services[idx];
+      if (!item || !confirm(`Padam modul perkhidmatan "${item.title}"?`)) return;
+      try { if (item.storagePath) await sipkDeleteStorageFile('kertas-kerja', item.storagePath); } catch {}
+      unit.services.splice(idx, 1);
+      addAudit(`Padam Modul Perkhidmatan (${state.activeUnit.toUpperCase()}): ${item.title}`);
+      renderApp();
+    }
+
+    function renderServicesOnly() {
+      const unit = state.units[state.activeUnit];
+      const box = document.getElementById('serviceList');
+      if (!box) return;
+      box.innerHTML = unit.services.length
+        ? unit.services.map((s, i) => `
+            <div class="border p-4 bg-slate-50 flex flex-col justify-between gap-3">
+              <div>
+                <div class="text-[11px] font-bold uppercase text-portal">${escapeAttr(s.category)}</div>
+                <div class="font-bold text-slate-900 mt-0.5">${escapeAttr(s.title)}</div>
+                <p class="text-xs text-slate-600 mt-1">${escapeAttr(s.desc)}</p>
+                <div class="text-[11px] text-slate-400 mt-2">Kemaskini: ${escapeAttr(s.updatedAt || '-')}</div>
+              </div>
+              <div class="no-print flex flex-wrap items-center justify-between gap-2 pt-2 border-t text-xs">
+                ${s.storagePath
+                  ? `<button type="button" onclick="downloadServiceFile(${i})" class="bg-navy text-white px-2.5 py-1 rounded">Muat Turun (${escapeAttr(s.fileName || 'Fail')})</button>`
+                  : `<span class="text-slate-400">Tiada fail</span>`
+                }
+                <div class="space-x-2">
+                  <button type="button" onclick="openServiceModal(${i})" class="text-portal hover:underline">Edit</button>
+                  <button type="button" onclick="deleteService(${i})" class="text-red-600 hover:underline">Padam</button>
+                </div>
+              </div>
+            </div>
+          `).join('')
+        : '<p class="text-sm text-slate-500">Belum ada modul perkhidmatan direkodkan untuk unit ini.</p>';
+    }
+
     function renderFinanceOnly() {
       const unit = state.units[state.activeUnit];
       const user = currentUser();
@@ -1530,7 +1648,7 @@
       }
 
       const titles = {
-        akrab: ['Dashboard AKRAB Kent', 'Yuran Tahunan • Ahli Aktif, Carta Organisasi, Takwim Tahunan, OPR, Fail Rasmi & Kewangan'],
+        akrab: ['Dashboard AKRAB Kent', 'Yuran Tahunan • Ahli Aktif, Carta Organisasi, Takwim Tahunan, OPR, Fail Rasmi, Modul Perkhidmatan & Kewangan'],
         upsk: ['Dashboard UPsK', 'Yuran Bulanan • Unit Psikologi & Kaunseling IPG Kampus Kent'],
         prsd: ['Dashboard PRSD', 'Yuran Bulanan • Pembimbing Rakan Siswa Pendidik IPG Kampus Kent']
       };
@@ -1541,6 +1659,7 @@
         'sec-calendar': 'Takwim Tahunan',
         'sec-opr': 'Dokumentasi OPR',
         'sec-docs': 'Kertas Cadangan & Minit Mesyuarat',
+        'sec-services': 'Modul Perkhidmatan',
         all: 'Semua Modul Unit'
       };
       const [t, s] = titles[state.activeUnit];
@@ -1555,6 +1674,7 @@
       renderPortalGrid(state.activeUnit, unit);
       renderFinanceOnly();
       renderDocsOnly();
+      renderServicesOnly();
 
       document.getElementById('orgChartBox').innerHTML = unit.org.length
         ? unit.org.map((o, i) => `<div class="border p-3 bg-slate-50 flex justify-between gap-3"><div><div class="text-xs text-slate-500 font-semibold">${o.level}</div><div class="font-medium">${o.name}</div></div><div class="no-print text-xs space-x-2"><button onclick="openOrgModal(${i})" class="text-portal hover:underline">Edit</button><button onclick="deleteOrg(${i})" class="text-red-600 hover:underline">Padam</button></div></div>`).join('')
