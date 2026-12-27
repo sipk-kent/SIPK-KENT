@@ -1119,14 +1119,13 @@
 
     function renderMainHub(user) {
       const unitModules = (key) => [
-        { label: 'Senarai Ahli', fn: `openUnitModule('${key}','sec-members')` },
-        { label: 'Status Bayaran Yuran', fn: `openUnitModule('${key}','sec-fees-matrix')` },
-        { label: 'Kewangan dan Perbelanjaan', fn: `openUnitModule('${key}','sec-finance')` },
-        { label: 'Carta Organisasi', fn: `openUnitModule('${key}','sec-org')` },
-        { label: 'Takwim Tahunan', fn: `openUnitModule('${key}','sec-calendar')` },
-        { label: 'OPR dan Dokumentasi', fn: `openUnitModule('${key}','sec-opr')` },
-        { label: 'Modul Perkhidmatan', fn: `openUnitModule('${key}','sec-services')` },
-        { label: 'Laporan dan Audit', fn: `openUnitModule('${key}','sec-annual-audit')` }
+        { label: 'Senarai ahli', fn: `openUnitModule('${key}','sec-members')` },
+        { label: 'Kewangan dan perbelanjaan', fn: `openUnitModule('${key}','sec-finance')` },
+        { label: 'Carta organisasi', fn: `openUnitModule('${key}','sec-org')` },
+        { label: 'Takwim tahunan', fn: `openUnitModule('${key}','sec-calendar')` },
+        { label: 'Opr dan dokumentasi', fn: `openUnitModule('${key}','sec-opr')` },
+        { label: 'Laporan dan audit', fn: `openUnitModule('${key}','sec-annual-audit')` },
+        { label: 'Modul perkhidmatan', fn: `openUnitModule('${key}','sec-services')` }
       ];
       const cards = [
         { key: 'upsk', title: 'DASHBOARD UPSK', desc: 'Unit Psikologi & Kaunseling', modules: unitModules('upsk'), icon: 'heart-handshake', bg: 'bg-sky-100 text-sky-900', allowed: canAccessUnit(user, 'upsk'), onClick: "openUnitDashboard('upsk')" },
