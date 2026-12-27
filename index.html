@@ -83,15 +83,22 @@
       border-bottom: 3px solid var(--gold);
     }
     .header-emblem {
-      width: 50px;
-      height: 50px;
+      width: 54px;
+      height: 54px;
       border-radius: 0.75rem;
-      background: rgba(197, 155, 39, 0.16);
-      border: 1.5px solid rgba(197, 155, 39, 0.65);
+      background: #ffffff;
+      border: 1.5px solid rgba(197, 155, 39, 0.85);
+      padding: 4px;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      overflow: hidden;
+    }
+    .header-emblem img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
     }
 
     .top-nav-btn {
@@ -211,10 +218,22 @@
   <!-- SKRIN LOG MASUK -->
   <section id="loginView" class="min-h-screen flex items-center justify-center p-4 bg-navy">
     <div class="w-full max-w-lg bg-white rounded-xl shadow-2xl overflow-hidden border-t-4 border-gold">
-      <div class="bg-navy-mid text-white p-6">
-        <div class="text-xs uppercase tracking-widest text-gold font-semibold">IPG Kampus Kent, Tuaran</div>
-        <h1 class="text-2xl font-bold mt-1">SIPK KENT</h1>
-        <p class="text-sm text-slate-300 mt-1">Log Masuk Berasaskan Peranan (Admin, Kaunselor, PRSD & AKRAB Kent)</p>
+      <div class="bg-navy-mid text-white p-6 flex items-center gap-4">
+        <div class="header-emblem">
+          <img
+            src="./logo-ipg-kent.png"
+            alt="Logo IPG Kampus Kent"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+          />
+          <span class="hidden w-full h-full items-center justify-center text-[11px] font-extrabold text-navy">
+            IPGK
+          </span>
+        </div>
+        <div>
+          <div class="text-xs uppercase tracking-widest text-gold font-semibold">IPG Kampus Kent, Tuaran</div>
+          <h1 class="text-2xl font-bold mt-1">SIPK KENT</h1>
+          <p class="text-sm text-slate-300 mt-1">Log Masuk Berasaskan Peranan (Admin, Kaunselor, PRSD & AKRAB Kent)</p>
+        </div>
       </div>
       <form id="loginForm" class="p-6 space-y-4">
         <div>
@@ -240,8 +259,15 @@
       <div class="site-header text-white">
         <div class="max-w-[1440px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3.5">
-            <div class="header-emblem text-gold">
-              <i data-lucide="compass" class="w-6 h-6"></i>
+            <div class="header-emblem">
+              <img
+                src="./logo-ipg-kent.png"
+                alt="Logo IPG Kampus Kent"
+                onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+              />
+              <span class="hidden w-full h-full items-center justify-center text-[11px] font-extrabold text-navy">
+                IPGK
+              </span>
             </div>
             <div>
               <div class="flex flex-wrap items-center gap-2">
