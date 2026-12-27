@@ -1030,12 +1030,19 @@
 
     function renderPortalGrid(unitKey, unit) {
       const period = document.getElementById('feePeriodInput')?.value || defaultFeePeriod(unitKey);
-      const paid = unit.members.filter(m => isMemberPaid(m, unitKey, period)).length;
-      const unpaid = unit.members.length - paid;
       const cycleText = isYearlyFeeUnit(unitKey) ? `Tahunan (${period})` : `Bulanan (${period})`;
       const currentYear = String(new Date().getFullYear());
       const tiles = [
-        { title: 'KEAHLIAN & YURAN', icon: 'users', bg: 'bg-sky-100 text-sky-900', rows: [{ type: 'link', label: 'Tambah Ahli & Yuran', fn: 'openMemberModal()' }, { type: 'link', label: `Senarai Ahli Aktif (${unit.members.length})`, fn: "switchViewMode('detail','sec-members','all')" }, { type: 'link', label: `Ahli Sudah Bayar Yuran — ${cycleText} (${paid})`, fn: "switchViewMode('detail','sec-members','paid')" }, { type: 'link', label: `Ahli Belum Bayar Yuran — ${cycleText} (${unpaid})`, fn: "switchViewMode('detail','sec-members','unpaid')" }] },
+        {
+          title: 'KEAHLIAN & YURAN',
+          icon: 'users',
+          bg: 'bg-sky-100 text-sky-900',
+          rows: [
+            { type: 'link', label: 'Tambah ahli', fn: 'openMemberModal()' },
+            { type: 'link', label: `Senarai ahli (${unit.members.length})`, fn: "switchViewMode('detail','sec-members','all')" },
+            { type: 'link', label: 'Status bayaran yuran', fn: "switchViewMode('detail','sec-members','paid')" }
+          ]
+        },
         { title: 'KEWANGAN & PERBELANJAAN', icon: 'wallet', bg: 'bg-emerald-100 text-emerald-900', rows: [{ type: 'muted', label: `Kitaran Yuran: ${cycleText}` }, { type: 'link', label: `Penyata Perbelanjaan (${unit.finance.length})`, fn: "switchViewMode('detail','sec-finance')" }, { type: 'link', label: 'Tambah Rekod Kewangan', fn: 'openFinanceModal()' }, { type: 'link', label: 'Eksport CSV Kewangan', fn: 'exportFinanceCsv()' }] },
         { title: 'CARTA ORGANISASI', icon: 'network', bg: 'bg-indigo-100 text-indigo-900', rows: [{ type: 'link', label: `Senarai Jawatan (${unit.org.length})`, fn: "switchViewMode('detail','sec-org')" }, { type: 'link', label: 'Tambah Jawatan Carta Organisasi', fn: 'openOrgModal()' }] },
         { title: 'TAKWIM TAHUNAN', icon: 'calendar-days', bg: 'bg-amber-100 text-amber-900', rows: [{ type: 'link', label: `Senarai Program (${unit.calendar.length})`, fn: "switchViewMode('detail','sec-calendar')" }, { type: 'link', label: 'Tambah Program Takwim', fn: 'openCalendarModal()' }] },
