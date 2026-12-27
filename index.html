@@ -607,7 +607,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'sipk_kent_state_v7';
+    const STORAGE_KEY = 'sipk_kent_state_v8';
     const MONTHS_SHORT = ['Jan', 'Feb', 'Mac', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     let financeChartInstance = null;
     let viewMode = 'main';
@@ -638,7 +638,7 @@
     let state = loadState();
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('sipk_kent_state_v6') || localStorage.getItem('sipk_kent_state_v5');
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('sipk_kent_state_v7') || localStorage.getItem('sipk_kent_state_v6') || localStorage.getItem('sipk_kent_state_v5');
         if (!raw) return structuredClone(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
         return {
@@ -689,16 +689,6 @@
       const dd = String(day).padStart(2, '0');
       const mm = String(month).padStart(2, '0');
       return `${year}-${mm}-${dd}`;
-    }
-
-    function parseDateParts(dateStr) {
-      const now = new Date();
-      const s = String(dateStr || '');
-      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
-        const [y, m, d] = s.split('-');
-        return { day: Number(d), month: Number(m), year: Number(y) };
-      }
-      return { day: now.getDate(), month: now.getMonth() + 1, year: now.getFullYear() };
     }
 
     function getMemberNo(member, idx, unitKey) {
@@ -1325,55 +1315,33 @@
       const unitKey = state.activeUnit;
       const unit = state.units[unitKey];
       const existing = editIdx !== null ? unit.members[editIdx] : null;
-      const parts = parseDateParts(existing?.regDate || new Date().toISOString().slice(0, 10));
-      const deptVal = existing?.department || defaultDepartmentForUnit(unitKey);
-      const memberNoVal = existing
-        ? getMemberNo(existing, editIdx, unitKey)
-        : `${unitKey.toUpperCase()}-${String(unit.members.length + 1).padStart(4, '0')}`;
-
-      const daysOpts = Array.from({ length: 31 }, (_, i) =>
-        `<option value="${i + 1}" ${parts.day === i + 1 ? 'selected' : ''}>${String(i + 1).padStart(2, '0')}</option>`
-      ).join('');
-      const monthsOpts = MONTHS_SHORT.map((m, i) =>
-        `<option value="${i + 1}" ${parts.month === i + 1 ? 'selected' : ''}>${String(i + 1).padStart(2, '0')} - ${m}</option>`
-      ).join('');
-      const curYear = new Date().getFullYear();
-      const yearsOpts = Array.from({ length: 12 }, (_, i) => curYear - 8 + i).map(y =>
-        `<option value="${y}" ${parts.year === y ? 'selected' : ''}>${y}</option>`
-      ).join('');
+      const isEdit = Boolean(existing);
+      const regDateDisplay = isEdit ? formatDateDmy(existing.regDate) : '';
+      const deptVal = isEdit ? (existing.department || '') : '';
+      const memberNoVal = isEdit ? getMemberNo(existing, editIdx, unitKey) : '';
 
       document.getElementById('modalSaveBtn').classList.toggle('hidden', readOnly);
 
-      openModal(readOnly ? 'Maklumat Ahli' : (existing ? 'Kemaskini Ahli' : 'Daftar Ahli Baharu'), `
+      openModal(readOnly ? 'Maklumat Ahli' : (isEdit ? 'Kemaskini Ahli' : 'Daftar Ahli Baharu'), `
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">No. Ahli</label>
-          <input id="memNo" type="text" ${readOnly ? 'disabled' : ''} class="w-full border rounded px-3 py-2 bg-slate-50" value="${escapeAttr(memberNoVal)}" />
+          <input id="memNo" type="text" ${readOnly ? 'disabled' : ''} placeholder="Contoh: UPSK-0004" class="w-full border rounded px-3 py-2 bg-white" value="${escapeAttr(memberNoVal)}" />
         </div>
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">Nama Penuh *</label>
-          <input id="memName" type="text" ${readOnly ? 'disabled' : ''} placeholder="Nama penuh ahli" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.name || '')}" />
+          <input id="memName" type="text" ${readOnly ? 'disabled' : ''} placeholder="Nama penuh ahli" class="w-full border rounded px-3 py-2 bg-white" value="${escapeAttr(existing?.name || '')}" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Tarikh Didaftarkan (DD / MM / YYYY) *</label>
-          <div class="grid grid-cols-3 gap-2">
-            <select id="memDay" ${readOnly ? 'disabled' : ''} class="border rounded px-2 py-2">${daysOpts}</select>
-            <select id="memMonth" ${readOnly ? 'disabled' : ''} class="border rounded px-2 py-2">${monthsOpts}</select>
-            <select id="memYear" ${readOnly ? 'disabled' : ''} class="border rounded px-2 py-2">${yearsOpts}</select>
-          </div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Tarikh Didaftarkan (DD/MM/YYYY) *</label>
+          <input id="memRegDate" type="text" ${readOnly ? 'disabled' : ''} placeholder="DD/MM/YYYY (cth: 27/12/2026)" class="w-full border rounded px-3 py-2 bg-white" value="${escapeAttr(regDateDisplay)}" />
         </div>
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">Jabatan / Unit *</label>
-          <select id="memDept" ${readOnly ? 'disabled' : ''} class="w-full border rounded px-3 py-2">
-            <option value="Unit Psikologi & Kaunseling (UPsK)" ${deptVal === 'Unit Psikologi & Kaunseling (UPsK)' ? 'selected' : ''}>Unit Psikologi & Kaunseling (UPsK)</option>
-            <option value="AKRAB IPG Kampus Kent" ${deptVal === 'AKRAB IPG Kampus Kent' ? 'selected' : ''}>AKRAB IPG Kampus Kent</option>
-            <option value="PRSD IPG Kampus Kent" ${deptVal === 'PRSD IPG Kampus Kent' ? 'selected' : ''}>PRSD IPG Kampus Kent</option>
-            <option value="Jabatan Ilmu Pendidikan" ${deptVal === 'Jabatan Ilmu Pendidikan' ? 'selected' : ''}>Jabatan Ilmu Pendidikan</option>
-            <option value="Jabatan Hal Ehwal Pelajar" ${deptVal === 'Jabatan Hal Ehwal Pelajar' ? 'selected' : ''}>Jabatan Hal Ehwal Pelajar</option>
-          </select>
+          <input id="memDept" type="text" ${readOnly ? 'disabled' : ''} placeholder="Taip jabatan atau unit" class="w-full border rounded px-3 py-2 bg-white" value="${escapeAttr(deptVal)}" />
         </div>
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">Status Ahli</label>
-          <select id="memStatus" ${readOnly ? 'disabled' : ''} class="w-full border rounded px-3 py-2">
+          <select id="memStatus" ${readOnly ? 'disabled' : ''} class="w-full border rounded px-3 py-2 bg-white">
             <option value="Aktif" ${(existing?.status || 'Aktif') === 'Aktif' ? 'selected' : ''}>Aktif</option>
             <option value="Tidak Aktif" ${existing?.status === 'Tidak Aktif' ? 'selected' : ''}>Tidak Aktif</option>
           </select>
@@ -1381,14 +1349,23 @@
       `, async () => {
         if (readOnly) return closeModal();
         const name = document.getElementById('memName').value.trim();
+        const department = document.getElementById('memDept').value.trim();
+        const rawDate = document.getElementById('memRegDate').value.trim();
         if (!name) return showToast('Sila masukkan nama penuh ahli.');
-        const memberNo = document.getElementById('memNo').value.trim() || memberNoVal;
-        const regDate = toIsoDate(
-          document.getElementById('memDay').value,
-          document.getElementById('memMonth').value,
-          document.getElementById('memYear').value
-        );
-        const department = document.getElementById('memDept').value;
+        if (!department) return showToast('Sila masukkan jabatan atau unit.');
+
+        let regDate = new Date().toISOString().slice(0, 10);
+        const mDmy = rawDate.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+        const mIso = rawDate.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+        if (mDmy) {
+          regDate = toIsoDate(mDmy[1], mDmy[2], mDmy[3]);
+        } else if (mIso) {
+          regDate = toIsoDate(mIso[3], mIso[2], mIso[1]);
+        } else if (rawDate) {
+          return showToast('Format tarikh tidak sah. Gunakan DD/MM/YYYY.');
+        }
+
+        const memberNo = document.getElementById('memNo').value.trim() || `${unitKey.toUpperCase()}-${String(unit.members.length + 1).padStart(4, '0')}`;
         const status = document.getElementById('memStatus').value;
         const fees = { ...(existing?.fees || {}), memberNo, department, regDate };
         const role = existing?.role || 'Ahli';
