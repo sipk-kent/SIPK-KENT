@@ -21,10 +21,11 @@
       return data.session;
     }
 
-    function sipkBuildPath(unit, file) {
+    function sipkBuildPath(unit, file, subFolder = "") {
       const year = new Date().getFullYear();
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      return `${year}/${unit}/${Date.now()}_${safeName}`;
+      const prefix = subFolder ? `${year}/${unit}/${subFolder}` : `${year}/${unit}`;
+      return `${prefix}/${Date.now()}_${safeName}`;
     }
 
     async function sipkUploadKertasKerja(unit, file) {
@@ -545,6 +546,58 @@
           </div>
           <div id="serviceList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm"></div>
         </section>
+
+        <!-- PELAPORAN TAHUNAN AUTOMATIK (DALAM LAPORAN & AUDIT) -->
+        <section id="sec-annual-audit" class="bg-white border border-slate-300 p-5 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+            <div>
+              <h3 class="font-bold text-portal uppercase">Pelaporan Tahunan Automatik (Laporan &amp; Audit)</h3>
+              <p class="text-xs text-slate-500">Janaan automatik berasaskan rekod Kewangan, Keahlian &amp; Yuran, Takwim Tahunan serta OPR</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 no-print">
+              <label for="annualReportYear" class="text-xs font-medium text-slate-600">Tahun Laporan:</label>
+              <select id="annualReportYear" onchange="renderAnnualAuditReport()" class="text-xs border rounded px-2.5 py-1.5 bg-white"></select>
+              <button type="button" onclick="exportAnnualReportCsv()" class="text-xs bg-navy text-white px-3 py-1.5 rounded">
+                Muat Turun CSV
+              </button>
+              <button type="button" onclick="downloadAnnualReportHtml()" class="text-xs bg-portal text-white px-3 py-1.5 rounded">
+                Muat Turun Laporan (HTML/PDF)
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="border rounded-lg p-4 bg-emerald-50/50 space-y-2">
+              <div class="text-xs font-bold uppercase text-emerald-800">1. Ringkasan Kewangan</div>
+              <div id="annualFinSummary" class="text-xs text-slate-700 space-y-1"></div>
+            </div>
+            <div class="border rounded-lg p-4 bg-sky-50/50 space-y-2">
+              <div class="text-xs font-bold uppercase text-sky-900">2. Ringkasan Keahlian &amp; Yuran</div>
+              <div id="annualMemberSummary" class="text-xs text-slate-700 space-y-1"></div>
+            </div>
+            <div class="border rounded-lg p-4 bg-amber-50/50 space-y-2">
+              <div class="text-xs font-bold uppercase text-amber-900">3. Ringkasan Aktiviti (Takwim &amp; OPR)</div>
+              <div id="annualActivitySummary" class="text-xs text-slate-700 space-y-1"></div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <h4 class="text-xs font-bold uppercase text-slate-700">Semakan Pelaksanaan Aktiviti (Takwim Tahunan vs OPR)</h4>
+            <div class="overflow-x-auto border rounded-lg">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-100 border-b text-slate-600 text-xs uppercase">
+                  <tr>
+                    <th class="py-2 px-3">Tarikh / Bulan</th>
+                    <th class="py-2 px-3">Program / Aktiviti</th>
+                    <th class="py-2 px-3">Sumber</th>
+                    <th class="py-2 px-3">Status OPR</th>
+                  </tr>
+                </thead>
+                <tbody id="annualActivityTableBody" class="divide-y text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
       </div>
 
       <!-- PENTADBIRAN SISTEM / AKAUN & KESELAMATAN -->
@@ -629,7 +682,7 @@
     const STORAGE_KEY = 'sipk_kent_state_v6';
     let financeChartInstance = null;
     let viewMode = 'main'; // 'main' | 'grid' | 'detail' | 'accounts'
-    let activeDetailSection = 'all'; // 'all' | 'sec-members' | 'sec-finance' | 'sec-org' | 'sec-calendar' | 'sec-opr' | 'sec-docs' | 'sec-services'
+    let activeDetailSection = 'all'; // 'all' | 'sec-members' | 'sec-finance' | 'sec-org' | 'sec-calendar' | 'sec-opr' | 'sec-docs' | 'sec-services' | 'sec-annual-audit'
 
     const DEFAULT_USERS = [
       { id: 'u1', username: 'admin_kent', passwordHash: 'Kent@2026', name: 'HARRY JADE VICTOR', role: 'admin' },
@@ -640,59 +693,19 @@
     ];
 
     const ASSIGNED_ROLE_ACCOUNTS = [
-      {
-        id: 'u2',
-        roleLabel: 'Kaunselor SIPK',
-        name: 'NURUL FILDZA BINTI KUMIL ABDULLAH',
-        defaultUsername: 'nurul_fildza',
-        defaultPassword: 'Sipk@2026',
-        role: 'kaunselor'
-      },
-      {
-        id: 'u3',
-        roleLabel: 'Kaunselor SIPK',
-        name: 'SUNARTI BINTI ABU',
-        defaultUsername: 'sunarti_abu',
-        defaultPassword: 'Sipk@2026',
-        role: 'kaunselor'
-      },
-      {
-        id: 'u4',
-        roleLabel: 'AMT / Ahli PRSD',
-        name: 'AMT / Ahli PRSD',
-        defaultUsername: 'amt_prsd',
-        defaultPassword: 'Prsd@2026',
-        role: 'prsd'
-      },
-      {
-        id: 'u5',
-        roleLabel: 'AKRAB Kent',
-        name: 'Ahli AKRAB Kent',
-        defaultUsername: 'akrab_kent',
-        defaultPassword: 'Akrab@2026',
-        role: 'akrab'
-      }
+      { id: 'u2', roleLabel: 'Kaunselor SIPK', name: 'NURUL FILDZA BINTI KUMIL ABDULLAH', defaultUsername: 'nurul_fildza', defaultPassword: 'Sipk@2026', role: 'kaunselor' },
+      { id: 'u3', roleLabel: 'Kaunselor SIPK', name: 'SUNARTI BINTI ABU', defaultUsername: 'sunarti_abu', defaultPassword: 'Sipk@2026', role: 'kaunselor' },
+      { id: 'u4', roleLabel: 'AMT / Ahli PRSD', name: 'AMT / Ahli PRSD', defaultUsername: 'amt_prsd', defaultPassword: 'Prsd@2026', role: 'prsd' },
+      { id: 'u5', roleLabel: 'AKRAB Kent', name: 'Ahli AKRAB Kent', defaultUsername: 'akrab_kent', defaultPassword: 'Akrab@2026', role: 'akrab' }
     ];
 
-    const seedUnit = () => ({
-      members: [],
-      org: [],
-      calendar: [],
-      finance: [],
-      opr: [],
-      docs: [],
-      services: []
-    });
+    const seedUnit = () => ({ members: [], org: [], calendar: [], finance: [], opr: [], docs: [], services: [] });
 
     const DEFAULT_STATE = {
       users: DEFAULT_USERS,
       sessionUserId: null,
       activeUnit: 'akrab',
-      units: {
-        akrab: seedUnit(),
-        upsk: seedUnit(),
-        prsd: seedUnit()
-      },
+      units: { akrab: seedUnit(), upsk: seedUnit(), prsd: seedUnit() },
       audit: []
     };
 
@@ -746,13 +759,224 @@
       return /^\d{4}$/.test(last) ? last : '';
     }
 
+    function isMemberPaidForYear(member, unitKey, year) {
+      const fees = member.fees || {};
+      if (isYearlyFeeUnit(unitKey)) return Boolean(fees[year]);
+      return Object.keys(fees).some((period) => period.startsWith(`${year}-`) && Boolean(fees[period]));
+    }
+
+    function buildAnnualReportData(unitKey, year) {
+      const unit = state.units[unitKey];
+      const finRows = (unit.finance || []).filter((f) => extractYear(f.date) === year);
+      const income = finRows.filter((f) => f.type === 'income').reduce((s, f) => s + Number(f.amount || 0), 0);
+      const expense = finRows.filter((f) => f.type === 'expense').reduce((s, f) => s + Number(f.amount || 0), 0);
+      const balance = income - expense;
+      const spentPct = income > 0 ? Math.min(100, Math.round((expense / income) * 100)) : (expense > 0 ? 100 : 0);
+
+      const members = unit.members || [];
+      const activeMembers = members.filter((m) => (m.status || 'Aktif') === 'Aktif').length;
+      const paidMembers = members.filter((m) => isMemberPaidForYear(m, unitKey, year)).length;
+      const unpaidMembers = Math.max(0, members.length - paidMembers);
+
+      const calRows = (unit.calendar || []).filter((c) => extractYear(c.date) === year);
+      const oprRows = (unit.opr || []).filter((o) => extractYear(o.date) === year);
+
+      const norm = (str) => String(str || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim();
+      const matchedOprIdx = new Set();
+
+      const activityRows = calRows.map((c) => {
+        const cNorm = norm(c.title);
+        const foundIdx = oprRows.findIndex((o, idx) => {
+          if (matchedOprIdx.has(idx)) return false;
+          const oNorm = norm(o.title);
+          return oNorm && cNorm && (oNorm.includes(cNorm) || cNorm.includes(oNorm));
+        });
+        const matched = foundIdx !== -1;
+        if (matched) matchedOprIdx.add(foundIdx);
+        return {
+          date: c.date || year,
+          title: c.title || '-',
+          source: 'Takwim Tahunan',
+          status: matched ? 'Terlaksana (Ada OPR)' : 'Belum Ada OPR',
+          done: matched
+        };
+      });
+
+      oprRows.forEach((o, idx) => {
+        if (!matchedOprIdx.has(idx)) {
+          activityRows.push({
+            date: o.date || year,
+            title: o.title || '-',
+            source: 'OPR Sahaja',
+            status: 'Terlaksana (Luar Takwim)',
+            done: true
+          });
+        }
+      });
+
+      const plannedCount = calRows.length;
+      const executedCount = oprRows.length;
+      const completionPct = plannedCount > 0 ? Math.min(100, Math.round((executedCount / plannedCount) * 100)) : (executedCount > 0 ? 100 : 0);
+
+      return {
+        year,
+        finance: { count: finRows.length, income, expense, balance, spentPct },
+        members: { total: members.length, active: activeMembers, paid: paidMembers, unpaid: unpaidMembers },
+        activities: { plannedCount, executedCount, completionPct, rows: activityRows }
+      };
+    }
+
+    function renderAnnualAuditReport() {
+      const unitKey = state.activeUnit;
+      const unit = state.units[unitKey];
+      const yearSelect = document.getElementById('annualReportYear');
+      if (!yearSelect) return;
+
+      const yearsSet = new Set([String(new Date().getFullYear())]);
+      (unit.finance || []).forEach((f) => { const y = extractYear(f.date); if (y) yearsSet.add(y); });
+      (unit.calendar || []).forEach((c) => { const y = extractYear(c.date); if (y) yearsSet.add(y); });
+      (unit.opr || []).forEach((o) => { const y = extractYear(o.date); if (y) yearsSet.add(y); });
+      (unit.members || []).forEach((m) => {
+        Object.keys(m.fees || {}).forEach((p) => { const y = extractYear(p); if (y) yearsSet.add(y); });
+      });
+
+      const years = Array.from(yearsSet).sort((a, b) => b.localeCompare(a));
+      const prev = yearSelect.value;
+      yearSelect.innerHTML = years.map((y) => `<option value="${y}">${y}</option>`).join('');
+      yearSelect.value = years.includes(prev) ? prev : years[0];
+
+      const report = buildAnnualReportData(unitKey, yearSelect.value);
+
+      document.getElementById('annualFinSummary').innerHTML = `
+        <div>Transaksi: <b>${report.finance.count}</b> rekod</div>
+        <div>Peruntukan/Pendapatan: <b class="text-emerald-700">RM ${report.finance.income.toFixed(2)}</b></div>
+        <div>Perbelanjaan: <b class="text-rose-700">RM ${report.finance.expense.toFixed(2)}</b></div>
+        <div>Baki Semasa: <b>RM ${report.finance.balance.toFixed(2)}</b> (${report.finance.spentPct}% terbelanja)</div>
+      `;
+
+      document.getElementById('annualMemberSummary').innerHTML = `
+        <div>Jumlah Ahli Berdaftar: <b>${report.members.total}</b> (${report.members.active} Aktif)</div>
+        <div>Sudah Bayar Yuran (${report.year}): <b class="text-emerald-700">${report.members.paid}</b></div>
+        <div>Belum Bayar Yuran (${report.year}): <b class="text-rose-700">${report.members.unpaid}</b></div>
+      `;
+
+      document.getElementById('annualActivitySummary').innerHTML = `
+        <div>Program Takwim (${report.year}): <b>${report.activities.plannedCount}</b></div>
+        <div>OPR Dilaksanakan (${report.year}): <b class="text-emerald-700">${report.activities.executedCount}</b></div>
+        <div>Kadar Pelaksanaan: <b>${report.activities.completionPct}%</b></div>
+      `;
+
+      document.getElementById('annualActivityTableBody').innerHTML = report.activities.rows.length
+        ? report.activities.rows.map((r) => `
+            <tr>
+              <td class="py-2 px-3 whitespace-nowrap">${escapeAttr(r.date)}</td>
+              <td class="py-2 px-3 font-medium">${escapeAttr(r.title)}</td>
+              <td class="py-2 px-3 text-slate-600">${escapeAttr(r.source)}</td>
+              <td class="py-2 px-3">
+                <span class="px-2 py-0.5 rounded font-semibold ${r.done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                  ${escapeAttr(r.status)}
+                </span>
+              </td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="4" class="py-3 px-3 text-slate-500">Tiada rekod takwim atau OPR bagi tahun ini.</td></tr>';
+    }
+
+    function exportAnnualReportCsv() {
+      const unitKey = state.activeUnit;
+      const year = document.getElementById('annualReportYear')?.value || String(new Date().getFullYear());
+      const r = buildAnnualReportData(unitKey, year);
+      const lines = [
+        'Kategori,Perkara,Nilai',
+        `Kewangan,Unit,${unitKey.toUpperCase()}`,
+        `Kewangan,Tahun Laporan,${r.year}`,
+        `Kewangan,Peruntukan / Pendapatan (RM),${r.finance.income.toFixed(2)}`,
+        `Kewangan,Perbelanjaan (RM),${r.finance.expense.toFixed(2)}`,
+        `Kewangan,Baki Semasa (RM),${r.finance.balance.toFixed(2)}`,
+        `Kewangan,% Peruntukan Terbelanja,${r.finance.spentPct}%`,
+        `Keahlian,Jumlah Ahli,${r.members.total}`,
+        `Keahlian,Ahli Aktif,${r.members.active}`,
+        `Keahlian,Sudah Bayar Yuran,${r.members.paid}`,
+        `Keahlian,Belum Bayar Yuran,${r.members.unpaid}`,
+        `Aktiviti,Program Takwim,${r.activities.plannedCount}`,
+        `Aktiviti,OPR Dilaksanakan,${r.activities.executedCount}`,
+        `Aktiviti,Kadar Pelaksanaan,${r.activities.completionPct}%`,
+        '',
+        'Tarikh,Program / Aktiviti,Sumber,Status OPR',
+        ...r.activities.rows.map((a) => [`"${a.date}"`, `"${String(a.title).replace(/"/g, '""')}"`, `"${a.source}"`, `"${a.status}"`].join(','))
+      ];
+      downloadBlob(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), `SIPK-KENT_${unitKey}_laporan_tahunan_${year}.csv`);
+      addAudit(`Muat turun CSV Pelaporan Tahunan Automatik (${unitKey.toUpperCase()}, ${year})`);
+      showToast('CSV Laporan Tahunan berjaya dimuat turun.');
+      renderApp();
+    }
+
+    function downloadAnnualReportHtml() {
+      const unitKey = state.activeUnit;
+      const year = document.getElementById('annualReportYear')?.value || String(new Date().getFullYear());
+      const r = buildAnnualReportData(unitKey, year);
+      const html = `<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <title>Laporan Tahunan ${unitKey.toUpperCase()} (${year}) — SIPK KENT</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #0f172a; margin: 32px; }
+    h1 { color: #1e2a78; margin-bottom: 4px; }
+    .meta { color: #475569; font-size: 13px; margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 24px; }
+    .card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; background: #f8fafc; font-size: 13px; }
+    .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; color: #1e2a78; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; }
+    th { background: #f1f5f9; }
+  </style>
+</head>
+<body>
+  <h1>Pelaporan Tahunan Automatik — Unit ${unitKey.toUpperCase()} (${year})</h1>
+  <div class="meta">SIPK KENT • IPG Kampus Kent, Tuaran • Dijana: ${new Date().toLocaleString('ms-MY')}</div>
+  <div class="grid">
+    <div class="card">
+      <h3>Kewangan</h3>
+      <div>Pendapatan: RM ${r.finance.income.toFixed(2)}</div>
+      <div>Perbelanjaan: RM ${r.finance.expense.toFixed(2)}</div>
+      <div>Baki: RM ${r.finance.balance.toFixed(2)} (${r.finance.spentPct}%)</div>
+    </div>
+    <div class="card">
+      <h3>Keahlian &amp; Yuran</h3>
+      <div>Jumlah Ahli: ${r.members.total} (${r.members.active} Aktif)</div>
+      <div>Sudah Bayar: ${r.members.paid}</div>
+      <div>Belum Bayar: ${r.members.unpaid}</div>
+    </div>
+    <div class="card">
+      <h3>Aktiviti (Takwim &amp; OPR)</h3>
+      <div>Program Takwim: ${r.activities.plannedCount}</div>
+      <div>OPR Dilaksanakan: ${r.activities.executedCount}</div>
+      <div>Kadar Pelaksanaan: ${r.activities.completionPct}%</div>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>Tarikh</th><th>Program / Aktiviti</th><th>Sumber</th><th>Status OPR</th></tr></thead>
+    <tbody>
+      ${r.activities.rows.length
+        ? r.activities.rows.map(a => `<tr><td>${escapeAttr(a.date)}</td><td>${escapeAttr(a.title)}</td><td>${escapeAttr(a.source)}</td><td>${escapeAttr(a.status)}</td></tr>`).join('')
+        : '<tr><td colspan="4">Tiada rekod takwim atau OPR bagi tahun ini.</td></tr>'}
+    </tbody>
+  </table>
+</body>
+</html>`;
+      downloadBlob(new Blob(['\uFEFF' + html], { type: 'text/html;charset=utf-8;' }), `SIPK-KENT_${unitKey}_laporan_tahunan_${year}.html`);
+      addAudit(`Muat turun Laporan Tahunan HTML (${unitKey.toUpperCase()}, ${year})`);
+      showToast('Fail Laporan Tahunan (HTML) berjaya dimuat turun.');
+      renderApp();
+    }
+
     function renderProgramAnalysis() {
       const yearSelect = document.getElementById('progYearFilter');
       const kpiGrid = document.getElementById('programKpiGrid');
       if (!yearSelect || !kpiGrid) return;
 
       const unitKeys = ['upsk', 'akrab', 'prsd'];
-
       const yearsSet = new Set();
       unitKeys.forEach((key) => {
         const u = state.units[key];
@@ -767,16 +991,13 @@
 
       let totalPlanned = 0;
       let totalExecuted = 0;
-
       unitKeys.forEach((key) => {
         const u = state.units[key];
         totalPlanned += (u.calendar || []).filter((c) => selectedYear === 'all' || extractYear(c.date) === selectedYear).length;
         totalExecuted += (u.opr || []).filter((o) => selectedYear === 'all' || extractYear(o.date) === selectedYear).length;
       });
 
-      const rate = totalPlanned > 0
-        ? Math.min(100, Math.round((totalExecuted / totalPlanned) * 100))
-        : (totalExecuted > 0 ? 100 : 0);
+      const rate = totalPlanned > 0 ? Math.min(100, Math.round((totalExecuted / totalPlanned) * 100)) : (totalExecuted > 0 ? 100 : 0);
 
       kpiGrid.innerHTML = `
         <div class="border rounded p-4 bg-slate-50">
@@ -798,13 +1019,7 @@
       ASSIGNED_ROLE_ACCOUNTS.forEach(acc => {
         let existing = state.users.find(u => u.id === acc.id);
         if (!existing) {
-          state.users.push({
-            id: acc.id,
-            username: acc.defaultUsername,
-            passwordHash: acc.defaultPassword,
-            name: acc.name,
-            role: acc.role
-          });
+          state.users.push({ id: acc.id, username: acc.defaultUsername, passwordHash: acc.defaultPassword, name: acc.name, role: acc.role });
         } else {
           existing.name = existing.name || acc.name;
           existing.role = existing.role || acc.role;
@@ -815,9 +1030,7 @@
     function renderAssignedRoleResetTable() {
       const tbody = document.getElementById('assignedRoleResetBody');
       if (!tbody) return;
-
       ensureAssignedRoleUsers();
-
       tbody.innerHTML = ASSIGNED_ROLE_ACCOUNTS.map(acc => {
         const user = state.users.find(u => u.id === acc.id) || acc;
         return `
@@ -826,38 +1039,11 @@
             <td class="py-2.5 px-3 font-medium text-slate-900">${escapeAttr(user.name)}</td>
             <td class="py-2.5 px-3 font-mono text-slate-600">${escapeAttr(acc.defaultUsername)}</td>
             <td class="py-2.5 px-3 font-mono text-slate-600">${escapeAttr(acc.defaultPassword)}</td>
-            <td class="py-2.5 px-3">
-              <input
-                id="assignedId_${acc.id}"
-                type="text"
-                value="${escapeAttr(user.username)}"
-                class="border rounded px-2 py-1 text-xs w-36 bg-white"
-                placeholder="ID baharu"
-              />
-            </td>
-            <td class="py-2.5 px-3">
-              <input
-                id="assignedPass_${acc.id}"
-                type="password"
-                class="border rounded px-2 py-1 text-xs w-36 bg-white"
-                placeholder="Kata laluan baharu"
-              />
-            </td>
+            <td class="py-2.5 px-3"><input id="assignedId_${acc.id}" type="text" value="${escapeAttr(user.username)}" class="border rounded px-2 py-1 text-xs w-36 bg-white" placeholder="ID baharu" /></td>
+            <td class="py-2.5 px-3"><input id="assignedPass_${acc.id}" type="password" class="border rounded px-2 py-1 text-xs w-36 bg-white" placeholder="Kata laluan baharu" /></td>
             <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1.5">
-              <button
-                type="button"
-                onclick="saveAssignedRoleCred('${acc.id}')"
-                class="bg-navy text-white px-2.5 py-1 rounded font-semibold hover:bg-navy-mid"
-              >
-                Simpan
-              </button>
-              <button
-                type="button"
-                onclick="resetAssignedRoleDefault('${acc.id}')"
-                class="border bg-white px-2.5 py-1 rounded hover:bg-slate-100"
-              >
-                Reset Lalai
-              </button>
+              <button type="button" onclick="saveAssignedRoleCred('${acc.id}')" class="bg-navy text-white px-2.5 py-1 rounded font-semibold hover:bg-navy-mid">Simpan</button>
+              <button type="button" onclick="resetAssignedRoleDefault('${acc.id}')" class="border bg-white px-2.5 py-1 rounded hover:bg-slate-100">Reset Lalai</button>
             </td>
           </tr>
         `;
@@ -866,24 +1052,16 @@
 
     function saveAssignedRoleCred(userId) {
       const actor = currentUser();
-      if (!actor || actor.role !== 'admin') {
-        return showToast('Hanya Admin Sistem boleh mengemas kini ID & kata laluan ahli.');
-      }
-
+      if (!actor || actor.role !== 'admin') return showToast('Hanya Admin Sistem boleh mengemas kini ID & kata laluan ahli.');
       ensureAssignedRoleUsers();
       const meta = ASSIGNED_ROLE_ACCOUNTS.find(a => a.id === userId);
       const target = state.users.find(u => u.id === userId);
       if (!meta || !target) return;
-
       const newId = (document.getElementById(`assignedId_${userId}`)?.value || '').trim();
       const newPass = document.getElementById(`assignedPass_${userId}`)?.value || '';
-
       if (!newId) return showToast('ID Pengguna tidak boleh kosong.');
       target.username = newId;
-      if (newPass.trim()) {
-        target.passwordHash = newPass;
-      }
-
+      if (newPass.trim()) target.passwordHash = newPass;
       addAudit(`Admin kemas kini ID/kata laluan ${meta.roleLabel} (${meta.name}) -> ID: ${newId}`);
       showToast(`Kredensial ${meta.roleLabel} (${meta.name}) berjaya disimpan.`);
       renderApp();
@@ -891,24 +1069,13 @@
 
     function resetAssignedRoleDefault(userId) {
       const actor = currentUser();
-      if (!actor || actor.role !== 'admin') {
-        return showToast('Hanya Admin Sistem boleh mereset ID & kata laluan ahli.');
-      }
-
+      if (!actor || actor.role !== 'admin') return showToast('Hanya Admin Sistem boleh mereset ID & kata laluan ahli.');
       ensureAssignedRoleUsers();
       const meta = ASSIGNED_ROLE_ACCOUNTS.find(a => a.id === userId);
       const target = state.users.find(u => u.id === userId);
       if (!meta || !target) return;
-
-      if (!confirm(`Reset ID (${meta.defaultUsername}) & kata laluan (${meta.defaultPassword}) bagi ${meta.roleLabel} — ${meta.name}?`)) {
-        return;
-      }
-
-      target.username = meta.defaultUsername;
-      target.passwordHash = meta.defaultPassword;
-      target.name = meta.name;
-      target.role = meta.role;
-
+      if (!confirm(`Reset ID (${meta.defaultUsername}) & kata laluan (${meta.defaultPassword}) bagi ${meta.roleLabel} — ${meta.name}?`)) return;
+      target.username = meta.defaultUsername; target.passwordHash = meta.defaultPassword; target.name = meta.name; target.role = meta.role;
       addAudit(`Admin reset ${meta.roleLabel} (${meta.name}) ke ID & kata laluan lalai`);
       showToast(`${meta.name} telah direset ke nilai lalai.`);
       renderApp();
@@ -916,25 +1083,13 @@
 
     function resetAllAssignedRolesToDefault() {
       const actor = currentUser();
-      if (!actor || actor.role !== 'admin') {
-        return showToast('Hanya Admin Sistem boleh mereset semua akaun peranan.');
-      }
-
-      if (!confirm('Reset ID & kata laluan lalai untuk keempat-empat akaun (Kaunselor SIPK x2, AMT / Ahli PRSD & AKRAB Kent)?')) {
-        return;
-      }
-
+      if (!actor || actor.role !== 'admin') return showToast('Hanya Admin Sistem boleh mereset semua akaun peranan.');
+      if (!confirm('Reset ID & kata laluan lalai untuk keempat-empat akaun (Kaunselor SIPK x2, AMT / Ahli PRSD & AKRAB Kent)?')) return;
       ensureAssignedRoleUsers();
       ASSIGNED_ROLE_ACCOUNTS.forEach(meta => {
         const target = state.users.find(u => u.id === meta.id);
-        if (target) {
-          target.username = meta.defaultUsername;
-          target.passwordHash = meta.defaultPassword;
-          target.name = meta.name;
-          target.role = meta.role;
-        }
+        if (target) { target.username = meta.defaultUsername; target.passwordHash = meta.defaultPassword; target.name = meta.name; target.role = meta.role; }
       });
-
       addAudit('Admin reset semua 4 akaun peranan ke nilai lalai');
       showToast('Semua 4 akaun peranan berjaya direset ke lalai.');
       renderApp();
@@ -949,18 +1104,14 @@
 
     function resetAuditLog() {
       const u = currentUser();
-      if (!u || u.role !== 'admin') {
-        return showToast('Hanya Admin Sistem boleh mereset log audit keselamatan.');
-      }
+      if (!u || u.role !== 'admin') return showToast('Hanya Admin Sistem boleh mereset log audit keselamatan.');
       if (!confirm('Padam semua rekod log audit keselamatan sedia ada?')) return;
-
       state.audit = [];
       addAudit('Reset Log Audit Keselamatan oleh Admin Sistem');
       showToast('Log audit keselamatan telah direset.');
       renderApp();
     }
 
-    // Yuran: AKRAB = tahunan (YYYY), PRSD & UPsK = bulanan (YYYY-MM)
     function isYearlyFeeUnit(unitKey) { return unitKey === 'akrab'; }
     function defaultFeePeriod(unitKey) {
       const now = new Date();
@@ -989,7 +1140,7 @@
 
     function applyDetailSectionVisibility() {
       const showAll = activeDetailSection === 'all';
-      const sections = ['sec-members', 'sec-finance', 'sec-org', 'sec-calendar', 'sec-opr', 'sec-docs', 'sec-services'];
+      const sections = ['sec-members', 'sec-finance', 'sec-org', 'sec-calendar', 'sec-opr', 'sec-docs', 'sec-services', 'sec-annual-audit'];
       sections.forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -1003,17 +1154,13 @@
         wrap.classList.toggle('lg:grid-cols-2', showOrg && showCal);
         wrap.classList.toggle('lg:grid-cols-1', !(showOrg && showCal));
       }
-      if (activeDetailSection === 'sec-finance' || showAll) {
-        renderFinanceOnly();
-      }
+      if (activeDetailSection === 'sec-finance' || showAll) renderFinanceOnly();
+      if (activeDetailSection === 'sec-annual-audit' || showAll) renderAnnualAuditReport();
     }
 
     function openUnitDashboard(unitKey) {
       const u = currentUser();
-      if (!canAccessUnit(u, unitKey)) {
-        showToast('Akses dashboard unit ini dihadkan mengikut peranan anda.');
-        return;
-      }
+      if (!canAccessUnit(u, unitKey)) return showToast('Akses dashboard unit ini dihadkan mengikut peranan anda.');
       state.activeUnit = unitKey;
       viewMode = 'grid';
       activeDetailSection = 'all';
@@ -1025,10 +1172,7 @@
 
     function openUnitModule(unitKey, sectionId, feeFilter = null) {
       const u = currentUser();
-      if (!canAccessUnit(u, unitKey)) {
-        showToast('Akses dashboard unit ini dihadkan mengikut peranan anda.');
-        return;
-      }
+      if (!canAccessUnit(u, unitKey)) return showToast('Akses dashboard unit ini dihadkan mengikut peranan anda.');
       state.activeUnit = unitKey;
       const periodEl = document.getElementById('feePeriodInput');
       if (periodEl) periodEl.value = defaultFeePeriod(unitKey);
@@ -1049,13 +1193,9 @@
         const sel = document.getElementById('feeStatusFilter');
         if (sel) sel.value = feeFilter;
       }
-      if (mode === 'detail') {
-        activeDetailSection = sectionId || 'all';
-      }
+      if (mode === 'detail') activeDetailSection = sectionId || 'all';
       renderApp();
-      if (mode === 'detail') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
+      if (mode === 'detail') window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function renderMainHub(user) {
@@ -1066,40 +1206,13 @@
         { label: 'Takwim Tahunan', fn: `openUnitModule('${key}','sec-calendar')` },
         { label: 'OPR dan Dokumentasi', fn: `openUnitModule('${key}','sec-opr')` },
         { label: 'Modul Perkhidmatan', fn: `openUnitModule('${key}','sec-services')` },
-        { label: 'Laporan dan Audit', fn: `openUnitDashboard('${key}')` }
+        { label: 'Laporan dan Audit', fn: `openUnitModule('${key}','sec-annual-audit')` }
       ];
 
       const cards = [
-        {
-          key: 'upsk',
-          title: 'DASHBOARD UPSK',
-          desc: 'Unit Psikologi & Kaunseling',
-          modules: unitModules('upsk'),
-          icon: 'heart-handshake',
-          bg: 'bg-sky-100 text-sky-900',
-          allowed: canAccessUnit(user, 'upsk'),
-          onClick: "openUnitDashboard('upsk')"
-        },
-        {
-          key: 'akrab',
-          title: 'DASHBOARD AKRAB',
-          desc: 'Rakan Pembimbing Perkhidmatan Awam',
-          modules: unitModules('akrab'),
-          icon: 'users',
-          bg: 'bg-emerald-100 text-emerald-900',
-          allowed: canAccessUnit(user, 'akrab'),
-          onClick: "openUnitDashboard('akrab')"
-        },
-        {
-          key: 'prsd',
-          title: 'DASHBOARD PRSD',
-          desc: 'Pembimbing Rakan Siswa Pendidik',
-          modules: unitModules('prsd'),
-          icon: 'graduation-cap',
-          bg: 'bg-indigo-100 text-indigo-900',
-          allowed: canAccessUnit(user, 'prsd'),
-          onClick: "openUnitDashboard('prsd')"
-        },
+        { key: 'upsk', title: 'DASHBOARD UPSK', desc: 'Unit Psikologi & Kaunseling', modules: unitModules('upsk'), icon: 'heart-handshake', bg: 'bg-sky-100 text-sky-900', allowed: canAccessUnit(user, 'upsk'), onClick: "openUnitDashboard('upsk')" },
+        { key: 'akrab', title: 'DASHBOARD AKRAB', desc: 'Rakan Pembimbing Perkhidmatan Awam', modules: unitModules('akrab'), icon: 'users', bg: 'bg-emerald-100 text-emerald-900', allowed: canAccessUnit(user, 'akrab'), onClick: "openUnitDashboard('akrab')" },
+        { key: 'prsd', title: 'DASHBOARD PRSD', desc: 'Pembimbing Rakan Siswa Pendidik', modules: unitModules('prsd'), icon: 'graduation-cap', bg: 'bg-indigo-100 text-indigo-900', allowed: canAccessUnit(user, 'prsd'), onClick: "openUnitDashboard('prsd')" },
         {
           key: 'accounts',
           title: 'PENTADBIRAN SISTEM',
@@ -1180,12 +1293,11 @@
       const paid = unit.members.filter(m => isMemberPaid(m, unitKey, period)).length;
       const unpaid = unit.members.length - paid;
       const cycleText = isYearlyFeeUnit(unitKey) ? `Tahunan (${period})` : `Bulanan (${period})`;
+      const currentYear = String(new Date().getFullYear());
 
       const tiles = [
         {
-          title: 'KEAHLIAN & YURAN',
-          icon: 'users',
-          bg: 'bg-sky-100 text-sky-900',
+          title: 'KEAHLIAN & YURAN', icon: 'users', bg: 'bg-sky-100 text-sky-900',
           rows: [
             { type: 'link', label: 'Tambah Ahli & Yuran', fn: 'openMemberModal()' },
             { type: 'link', label: `Senarai Ahli Aktif (${unit.members.length})`, fn: "switchViewMode('detail','sec-members','all')" },
@@ -1194,9 +1306,7 @@
           ]
         },
         {
-          title: 'KEWANGAN & PERBELANJAAN',
-          icon: 'wallet',
-          bg: 'bg-emerald-100 text-emerald-900',
+          title: 'KEWANGAN & PERBELANJAAN', icon: 'wallet', bg: 'bg-emerald-100 text-emerald-900',
           rows: [
             { type: 'muted', label: `Kitaran Yuran: ${cycleText}` },
             { type: 'link', label: `Penyata Perbelanjaan (${unit.finance.length})`, fn: "switchViewMode('detail','sec-finance')" },
@@ -1205,27 +1315,21 @@
           ]
         },
         {
-          title: 'CARTA ORGANISASI',
-          icon: 'network',
-          bg: 'bg-indigo-100 text-indigo-900',
+          title: 'CARTA ORGANISASI', icon: 'network', bg: 'bg-indigo-100 text-indigo-900',
           rows: [
             { type: 'link', label: `Senarai Jawatan (${unit.org.length})`, fn: "switchViewMode('detail','sec-org')" },
             { type: 'link', label: 'Tambah Jawatan Carta Organisasi', fn: 'openOrgModal()' }
           ]
         },
         {
-          title: 'TAKWIM TAHUNAN',
-          icon: 'calendar-days',
-          bg: 'bg-amber-100 text-amber-900',
+          title: 'TAKWIM TAHUNAN', icon: 'calendar-days', bg: 'bg-amber-100 text-amber-900',
           rows: [
             { type: 'link', label: `Senarai Program (${unit.calendar.length})`, fn: "switchViewMode('detail','sec-calendar')" },
             { type: 'link', label: 'Tambah Program Takwim', fn: 'openCalendarModal()' }
           ]
         },
         {
-          title: 'OPR & DOKUMENTASI',
-          icon: 'clipboard-check',
-          bg: 'bg-purple-100 text-purple-900',
+          title: 'OPR & DOKUMENTASI', icon: 'clipboard-check', bg: 'bg-purple-100 text-purple-900',
           rows: [
             { type: 'link', label: `Dokumentasi Bergambar & OPR (${unit.opr.length})`, fn: "switchViewMode('detail','sec-opr')" },
             { type: 'link', label: 'Muat Naik Gambar & OPR', fn: 'openOprModal()' },
@@ -1233,19 +1337,18 @@
           ]
         },
         {
-          title: 'LAPORAN & AUDIT',
-          icon: 'bar-chart-3',
-          bg: 'bg-rose-100 text-rose-900',
+          title: 'LAPORAN & AUDIT', icon: 'bar-chart-3', bg: 'bg-rose-100 text-rose-900',
           rows: [
+            { type: 'link', label: `Pelaporan Tahunan Automatik (${currentYear})`, fn: "switchViewMode('detail','sec-annual-audit')" },
+            { type: 'link', label: 'Muat Turun CSV Tahunan', fn: 'exportAnnualReportCsv()' },
+            { type: 'link', label: 'Muat Turun Laporan Tahunan (HTML)', fn: 'downloadAnnualReportHtml()' },
             { type: 'link', label: 'Eksport CSV Ahli & Status Yuran', fn: 'exportMembersCsv()' },
             { type: 'link', label: 'Backup JSON Unit', fn: 'exportUnitJson()' },
             { type: 'link', label: `Log Audit Keselamatan (${state.audit.length})`, fn: "switchViewMode('accounts')" }
           ]
         },
         {
-          title: 'MODUL PERKHIDMATAN',
-          icon: 'book-open',
-          bg: 'bg-teal-100 text-teal-900',
+          title: 'MODUL PERKHIDMATAN', icon: 'book-open', bg: 'bg-teal-100 text-teal-900',
           rows: [
             { type: 'link', label: `Senarai Panduan Perkhidmatan (${unit.services.length})`, fn: "switchViewMode('detail','sec-services')" },
             { type: 'link', label: 'Tambah Modul Perkhidmatan', fn: 'openServiceModal()' }
@@ -1272,11 +1375,14 @@
     }
 
     function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
+      a.href = url;
       a.download = filename;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(a.href);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     function exportFinanceCsv() {
@@ -1284,14 +1390,9 @@
       const rows = state.units[unitKey]?.finance || [];
       const lines = [
         'Tarikh,Butiran,Jenis,Jumlah (RM)',
-        ...rows.map(f => [
-          f.date,
-          `"${String(f.desc || '').replace(/"/g, '""')}"`,
-          f.type === 'income' ? 'Pendapatan' : 'Perbelanjaan',
-          Number(f.amount || 0).toFixed(2)
-        ].join(','))
+        ...rows.map(f => [f.date, `"${String(f.desc || '').replace(/"/g, '""')}"`, f.type === 'income' ? 'Pendapatan' : 'Perbelanjaan', Number(f.amount || 0).toFixed(2)].join(','))
       ];
-      downloadBlob(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), `SIPK-KENT_${unitKey}_kewangan.csv`);
+      downloadBlob(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), `SIPK-KENT_${unitKey}_kewangan.csv`);
       addAudit(`Eksport CSV kewangan (${unitKey.toUpperCase()})`);
     }
 
@@ -1301,26 +1402,15 @@
       const rows = state.units[unitKey]?.members || [];
       const lines = [
         'Nama,Jawatan / Peranan,Status Ahli,Kitaran Yuran,Tempoh,Status Yuran',
-        ...rows.map(m => [
-          `"${String(m.name || '').replace(/"/g, '""')}"`,
-          `"${String(m.role || '').replace(/"/g, '""')}"`,
-          m.status || 'Aktif',
-          isYearlyFeeUnit(unitKey) ? 'Tahunan' : 'Bulanan',
-          period,
-          isMemberPaid(m, unitKey, period) ? 'Sudah Bayar' : 'Belum Bayar'
-        ].join(','))
+        ...rows.map(m => [`"${String(m.name || '').replace(/"/g, '""')}"`, `"${String(m.role || '').replace(/"/g, '""')}"`, m.status || 'Aktif', isYearlyFeeUnit(unitKey) ? 'Tahunan' : 'Bulanan', period, isMemberPaid(m, unitKey, period) ? 'Sudah Bayar' : 'Belum Bayar'].join(','))
       ];
-      downloadBlob(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), `SIPK-KENT_${unitKey}_ahli_yuran.csv`);
+      downloadBlob(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), `SIPK-KENT_${unitKey}_ahli_yuran.csv`);
       addAudit(`Eksport CSV ahli & yuran (${unitKey.toUpperCase()}, ${period})`);
     }
 
     function exportUnitJson() {
       const unitKey = state.activeUnit;
-      const payload = {
-        exportedAt: new Date().toISOString(),
-        unit: unitKey,
-        data: state.units[unitKey]
-      };
+      const payload = { exportedAt: new Date().toISOString(), unit: unitKey, data: state.units[unitKey] };
       downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), `SIPK-KENT_${unitKey}_backup.json`);
       addAudit(`Backup JSON unit (${unitKey.toUpperCase()})`);
     }
@@ -1337,13 +1427,7 @@
           const session = await sipkLoginAuth(id, pass);
           let found = state.users.find(u => u.username === id || u.email === id);
           if (!found) {
-            found = {
-              id: session.user.id,
-              username: id,
-              email: id,
-              name: session.user.email || 'HARRY JADE VICTOR',
-              role: 'admin'
-            };
+            found = { id: session.user.id, username: id, email: id, name: session.user.email || 'HARRY JADE VICTOR', role: 'admin' };
             state.users.push(found);
           }
           state.sessionUserId = found.id;
@@ -1359,11 +1443,7 @@
       }
 
       const found = state.users.find(u => u.username === id && u.passwordHash === pass);
-      if (!found) {
-        err.textContent = 'ID Pengguna atau Kata Laluan tidak sah.';
-        err.classList.remove('hidden');
-        return;
-      }
+      if (!found) { err.textContent = 'ID Pengguna atau Kata Laluan tidak sah.'; err.classList.remove('hidden'); return; }
       state.sessionUserId = found.id;
       if (found.role === 'prsd' || found.role === 'akrab') state.activeUnit = found.role;
       viewMode = 'main';
@@ -1398,17 +1478,12 @@
       modalSaveHandler = onSave;
       document.getElementById('modalBackdrop').classList.remove('hidden');
     }
-    function closeModal() {
-      document.getElementById('modalBackdrop').classList.add('hidden');
-      modalSaveHandler = null;
-    }
+    function closeModal() { document.getElementById('modalBackdrop').classList.add('hidden'); modalSaveHandler = null; }
     document.getElementById('modalSaveBtn').addEventListener('click', () => { if (modalSaveHandler) modalSaveHandler(); });
 
     function openFinanceModal(editId = null) {
       const u = currentUser();
-      if (!u) {
-        return showToast('Sila log masuk terlebih dahulu untuk mengurus rekod kewangan.');
-      }
+      if (!u) return showToast('Sila log masuk terlebih dahulu untuk mengurus rekod kewangan.');
       const unit = state.units[state.activeUnit];
       const existing = editId ? unit.finance.find(f => f.id === editId) : null;
       openModal(existing ? 'Kemaskini Rekod Kewangan' : 'Tambah Rekod Kewangan', `
@@ -1433,9 +1508,7 @@
 
     function deleteFinance(id) {
       const u = currentUser();
-      if (!u) {
-        return showToast('Sila log masuk terlebih dahulu untuk memadam rekod kewangan.');
-      }
+      if (!u) return showToast('Sila log masuk terlebih dahulu untuk memadam rekod kewangan.');
       const unit = state.units[state.activeUnit];
       const target = unit.finance.find(f => f.id === id);
       if (!target || !confirm(`Padam rekod kewangan "${target.desc}"?`)) return;
@@ -1545,7 +1618,7 @@
       const unit = state.units[state.activeUnit];
       const existing = editIdx !== null ? unit.calendar[editIdx] : null;
       openModal(existing ? 'Kemaskini Program Takwim' : 'Tambah Program Takwim Tahunan', `
-        <input id="calMonth" type="text" placeholder="Bulan / Tarikh" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.date || '')}" />
+        <input id="calMonth" type="text" placeholder="Bulan / Tarikh (cth: 2026-03)" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.date || '')}" />
         <input id="calTitle" type="text" placeholder="Nama program / aktiviti" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.title || '')}" />
       `, () => {
         const date = document.getElementById('calMonth').value.trim(); const title = document.getElementById('calTitle').value.trim();
@@ -1614,59 +1687,31 @@
         const desc = document.getElementById('svcDesc').value.trim() || '-';
         const file = document.getElementById('svcFile').files?.[0];
         if (!title) return showToast('Sila masukkan tajuk modul perkhidmatan.');
-
-        let storagePath = existing?.storagePath || '';
-        let fileName = existing?.fileName || '';
+        let storagePath = existing?.storagePath || ''; let fileName = existing?.fileName || '';
         if (file) {
-          try {
-            showToast('Memuat naik fail modul perkhidmatan ke Supabase...');
-            storagePath = await sipkUploadKertasKerja(`${state.activeUnit}/modul-perkhidmatan`, file);
-            fileName = file.name;
-          } catch (err) {
-            return showToast('Ralat muat naik fail: ' + (err.message || err));
-          }
+          try { showToast('Memuat naik fail modul perkhidmatan ke Supabase...'); storagePath = await sipkUploadKertasKerja(`${state.activeUnit}/modul-perkhidmatan`, file); fileName = file.name; }
+          catch (err) { return showToast('Ralat muat naik fail: ' + (err.message || err)); }
         }
-
         const item = { title, category, desc, fileName, storagePath, updatedAt: new Date().toLocaleDateString('ms-MY') };
-        if (existing) {
-          unit.services[editIdx] = item;
-          addAudit(`Kemaskini Modul Perkhidmatan (${state.activeUnit.toUpperCase()}): ${title}`);
-        } else {
-          unit.services.unshift(item);
-          addAudit(`Tambah Modul Perkhidmatan (${state.activeUnit.toUpperCase()}): ${title}`);
-        }
-        closeModal();
-        renderApp();
+        if (existing) { unit.services[editIdx] = item; addAudit(`Kemaskini Modul Perkhidmatan (${state.activeUnit.toUpperCase()}): ${title}`); }
+        else { unit.services.unshift(item); addAudit(`Tambah Modul Perkhidmatan (${state.activeUnit.toUpperCase()}): ${title}`); }
+        closeModal(); renderApp();
       });
     }
-
     async function downloadServiceFile(idx) {
       const item = state.units[state.activeUnit].services[idx];
       if (!item?.storagePath) return showToast('Tiada fail dilampirkan pada modul ini.');
-      try {
-        const url = await sipkSignedUrl('kertas-kerja', item.storagePath);
-        window.open(url, '_blank');
-        addAudit(`Muat turun fail Modul Perkhidmatan: ${item.title}`);
-        renderApp();
-      } catch (err) {
-        showToast('Gagal menjana pautan fail: ' + (err.message || err));
-      }
+      try { const url = await sipkSignedUrl('kertas-kerja', item.storagePath); window.open(url, '_blank'); addAudit(`Muat turun fail Modul Perkhidmatan: ${item.title}`); renderApp(); }
+      catch (err) { showToast('Gagal menjana pautan fail: ' + (err.message || err)); }
     }
-
     async function deleteService(idx) {
-      const unit = state.units[state.activeUnit];
-      const item = unit.services[idx];
+      const unit = state.units[state.activeUnit]; const item = unit.services[idx];
       if (!item || !confirm(`Padam modul perkhidmatan "${item.title}"?`)) return;
       try { if (item.storagePath) await sipkDeleteStorageFile('kertas-kerja', item.storagePath); } catch {}
-      unit.services.splice(idx, 1);
-      addAudit(`Padam Modul Perkhidmatan (${state.activeUnit.toUpperCase()}): ${item.title}`);
-      renderApp();
+      unit.services.splice(idx, 1); addAudit(`Padam Modul Perkhidmatan (${state.activeUnit.toUpperCase()}): ${item.title}`); renderApp();
     }
-
     function renderServicesOnly() {
-      const unit = state.units[state.activeUnit];
-      const box = document.getElementById('serviceList');
-      if (!box) return;
+      const unit = state.units[state.activeUnit]; const box = document.getElementById('serviceList'); if (!box) return;
       box.innerHTML = unit.services.length
         ? unit.services.map((s, i) => `
             <div class="border p-4 bg-slate-50 flex flex-col justify-between gap-3">
@@ -1677,23 +1722,15 @@
                 <div class="text-[11px] text-slate-400 mt-2">Kemaskini: ${escapeAttr(s.updatedAt || '-')}</div>
               </div>
               <div class="no-print flex flex-wrap items-center justify-between gap-2 pt-2 border-t text-xs">
-                ${s.storagePath
-                  ? `<button type="button" onclick="downloadServiceFile(${i})" class="bg-navy text-white px-2.5 py-1 rounded">Muat Turun (${escapeAttr(s.fileName || 'Fail')})</button>`
-                  : `<span class="text-slate-400">Tiada fail</span>`
-                }
-                <div class="space-x-2">
-                  <button type="button" onclick="openServiceModal(${i})" class="text-portal hover:underline">Edit</button>
-                  <button type="button" onclick="deleteService(${i})" class="text-red-600 hover:underline">Padam</button>
-                </div>
+                ${s.storagePath ? `<button type="button" onclick="downloadServiceFile(${i})" class="bg-navy text-white px-2.5 py-1 rounded">Muat Turun (${escapeAttr(s.fileName || 'Fail')})</button>` : `<span class="text-slate-400">Tiada fail</span>`}
+                <div class="space-x-2"><button type="button" onclick="openServiceModal(${i})" class="text-portal hover:underline">Edit</button><button type="button" onclick="deleteService(${i})" class="text-red-600 hover:underline">Padam</button></div>
               </div>
-            </div>
-          `).join('')
+            </div>`).join('')
         : '<p class="text-sm text-slate-500">Belum ada modul perkhidmatan direkodkan untuk unit ini.</p>';
     }
 
     function renderFinanceOnly() {
-      const unit = state.units[state.activeUnit];
-      const user = currentUser();
+      const unit = state.units[state.activeUnit]; const user = currentUser();
       const fType = document.getElementById('finFilterType')?.value || 'all';
       const fMonth = document.getElementById('finFilterMonth')?.value || '';
       const filtered = unit.finance.filter(f => (fType === 'all' || f.type === fType) && (!fMonth || (f.date || '').startsWith(fMonth)));
@@ -1730,7 +1767,6 @@
 
       document.getElementById('userBadge').textContent = `${u.name} (${u.role.toUpperCase()})`;
       document.getElementById('auditSummary').textContent = `Audit: ${state.audit.length}`;
-
       document.getElementById('topMenuBtn').classList.toggle('active', viewMode === 'main');
 
       document.getElementById('mainHubSection').classList.toggle('hidden', viewMode !== 'main');
@@ -1778,13 +1814,12 @@
         'sec-opr': 'Dokumentasi OPR',
         'sec-docs': 'Kertas Cadangan & Minit Mesyuarat',
         'sec-services': 'Modul Perkhidmatan',
+        'sec-annual-audit': 'Pelaporan Tahunan Automatik',
         all: 'Semua Modul Unit'
       };
       const [t, s] = titles[state.activeUnit];
       document.getElementById('headerUnitBadge').textContent = `Unit ${state.activeUnit.toUpperCase()}`;
-      document.getElementById('unitTitle').textContent = viewMode === 'detail'
-        ? `${t} — ${sectionLabels[activeDetailSection] || ''}`
-        : t;
+      document.getElementById('unitTitle').textContent = viewMode === 'detail' ? `${t} — ${sectionLabels[activeDetailSection] || ''}` : t;
       document.getElementById('unitSubtitle').textContent = s;
 
       const unit = state.units[state.activeUnit];
@@ -1793,6 +1828,7 @@
       renderFinanceOnly();
       renderDocsOnly();
       renderServicesOnly();
+      renderAnnualAuditReport();
 
       document.getElementById('orgChartBox').innerHTML = unit.org.length
         ? unit.org.map((o, i) => `<div class="border p-3 bg-slate-50 flex justify-between gap-3"><div><div class="text-xs text-slate-500 font-semibold">${o.level}</div><div class="font-medium">${o.name}</div></div><div class="no-print text-xs space-x-2"><button onclick="openOrgModal(${i})" class="text-portal hover:underline">Edit</button><button onclick="deleteOrg(${i})" class="text-red-600 hover:underline">Padam</button></div></div>`).join('')
@@ -1806,10 +1842,7 @@
         ? unit.opr.map((o, i) => `<div class="border overflow-hidden flex flex-col"><img src="${o.dataUrl || ''}" class="w-full h-40 object-cover" alt="${escapeAttr(o.title)}" /><div class="p-3 flex-1 flex flex-col justify-between gap-2"><div><div class="font-bold text-sm">${o.title}</div><div class="text-xs text-slate-500">${o.date}</div><p class="text-xs text-slate-600 mt-1">${o.summary}</p></div><div class="no-print flex justify-end"><button onclick="deleteOpr(${i})" class="text-xs text-red-600 hover:underline">Padam</button></div></div></div>`).join('')
         : '<p class="text-sm text-slate-500">Belum ada dokumentasi OPR dimuat naik.</p>';
 
-      if (viewMode === 'detail') {
-        applyDetailSectionVisibility();
-      }
-
+      if (viewMode === 'detail') applyDetailSectionVisibility();
       lucide.createIcons();
     }
 
