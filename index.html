@@ -287,13 +287,13 @@
               <p id="feeCycleLabel" class="text-xs text-slate-500">Kitaran Yuran: Tahunan</p>
             </div>
             <div class="flex flex-wrap items-center gap-2 no-print">
-              <input id="feePeriodInput" onchange="renderMembersOnly(); renderPortalGrid(state.activeUnit, state.units[state.activeUnit]); lucide.createIcons();" class="text-xs border rounded px-2.5 py-1.5 w-28" />
+              <input id="feePeriodInput" type="date" onchange="renderMembersOnly(); renderPortalGrid(state.activeUnit, state.units[state.activeUnit]); lucide.createIcons();" class="text-xs border rounded px-2.5 py-1.5 w-36" />
               <select id="feeStatusFilter" onchange="renderMembersOnly()" class="text-xs border rounded px-2 py-1.5">
                 <option value="all">Semua Yuran</option>
                 <option value="paid">Sudah Bayar</option>
                 <option value="unpaid">Belum Bayar</option>
               </select>
-              <input id="memberSearch" type="text" oninput="renderMembersOnly()" placeholder="Cari nama / jawatan..." class="text-xs border rounded px-2.5 py-1.5 w-36" />
+              <input id="memberSearch" type="text" oninput="renderMembersOnly()" placeholder="Cari nama / status..." class="text-xs border rounded px-2.5 py-1.5 w-36" />
               <button onclick="openMemberModal()" class="text-xs bg-navy text-white px-3 py-1.5 rounded">+ Tambah Ahli</button>
             </div>
           </div>
@@ -307,7 +307,7 @@
           <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
               <thead class="border-b text-slate-500">
-                <tr><th class="py-2">Nama</th><th>Jawatan</th><th>Status Ahli</th><th>Yuran</th><th class="no-print text-right">Tindakan</th></tr>
+                <tr><th class="py-2">Nama</th><th>Status Ahli</th><th>Status Bayar Yuran</th><th class="no-print text-right">Tindakan</th></tr>
               </thead>
               <tbody id="memberTableBody" class="divide-y"></tbody>
             </table>
@@ -657,7 +657,7 @@
           if (!canAccessUnit(profile, unitKey)) continue;
           const u = state.units[unitKey];
           if (u.members.length) {
-            await sb.from('unit_members').insert(u.members.map(m => ({ unit_key: unitKey, full_name: m.name, role_title: m.role || 'Ahli Aktif', member_status: m.status || 'Aktif', fees: m.fees || {}, created_by: authUserId })));
+            await sb.from('unit_members').insert(u.members.map(m => ({ unit_key: unitKey, full_name: m.name, role_title: m.role || 'Ahli', member_status: m.status || 'Aktif', fees: m.fees || {}, created_by: authUserId })));
           }
           if (u.finance.length) {
             await sb.from('unit_finance').insert(u.finance.map(f => ({ unit_key: unitKey, tx_date: f.date, description: f.desc, tx_type: f.type, amount: Number(f.amount || 0), created_by: authUserId })));
@@ -716,10 +716,70 @@
       return /^\d{4}$/.test(last) ? last : '';
     }
 
+    function isYearlyFeeUnit(unitKey) { return unitKey === 'akrab'; }
+
+    function defaultFeePeriod(unitKey) {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function normalizeFeeDateInput(rawVal, unitKey) {
+      const s = String(rawVal || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      if (/^\d{4}-\d{2}$/.test(s)) return `${s}-01`;
+      if (/^\d{4}$/.test(s)) return `${s}-01-01`;
+      return defaultFeePeriod(unitKey);
+    }
+
+    function feeCycleKeyFromDate(dateStr, unitKey) {
+      const norm = normalizeFeeDateInput(dateStr, unitKey);
+      return isYearlyFeeUnit(unitKey) ? norm.slice(0, 4) : norm.slice(0, 7);
+    }
+
+    function formatMalayDate(dateStr) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ''))) return dateStr || '-';
+      const [y, m, d] = dateStr.split('-');
+      const months = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
+      const monthName = months[Math.max(0, Math.min(11, Number(m) - 1))];
+      return `${Number(d)} ${monthName} ${y}`;
+    }
+
+    function syncFeePeriodInput() {
+      const el = document.getElementById('feePeriodInput');
+      if (!el) return;
+      if (el.type !== 'date') el.type = 'date';
+      el.removeAttribute('min');
+      el.removeAttribute('max');
+      el.value = normalizeFeeDateInput(el.value, state.activeUnit);
+      const yearly = isYearlyFeeUnit(state.activeUnit);
+      const cycleKey = feeCycleKeyFromDate(el.value, state.activeUnit);
+      document.getElementById('feeCycleLabel').textContent = yearly
+        ? `Kitaran Yuran: Tahunan (${cycleKey}) • Tarikh: ${formatMalayDate(el.value)}`
+        : `Kitaran Yuran: Bulanan (${cycleKey}) • Tarikh: ${formatMalayDate(el.value)}`;
+    }
+
+    function getFeeRecord(member, unitKey, dateStr) {
+      const fees = member.fees || {};
+      const normDate = normalizeFeeDateInput(dateStr, unitKey);
+      const cycleKey = feeCycleKeyFromDate(normDate, unitKey);
+      if (fees[normDate]) return fees[normDate];
+      if (fees[cycleKey]) return fees[cycleKey];
+      return null;
+    }
+
+    function isMemberPaid(member, unitKey, dateStr) {
+      return Boolean(getFeeRecord(member, unitKey, dateStr));
+    }
+
     function isMemberPaidForYear(member, unitKey, year) {
       const fees = member.fees || {};
-      if (isYearlyFeeUnit(unitKey)) return Boolean(fees[year]);
-      return Object.keys(fees).some((period) => period.startsWith(`${year}-`) && Boolean(fees[period]));
+      if (isYearlyFeeUnit(unitKey)) {
+        return Boolean(fees[year]) || Object.keys(fees).some(k => k.startsWith(`${year}-`) && Boolean(fees[k]));
+      }
+      return Object.keys(fees).some(k => k.startsWith(`${year}-`) && Boolean(fees[k]));
     }
 
     function buildAnnualReportData(unitKey, year) {
@@ -930,22 +990,6 @@
       state.audit = []; saveState(); showToast('Paparan log audit dikosongkan.'); renderApp();
     }
 
-    function isYearlyFeeUnit(unitKey) { return unitKey === 'akrab'; }
-    function defaultFeePeriod(unitKey) {
-      const now = new Date();
-      return isYearlyFeeUnit(unitKey) ? String(now.getFullYear()) : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    }
-    function syncFeePeriodInput() {
-      const el = document.getElementById('feePeriodInput'); if (!el) return;
-      const yearly = isYearlyFeeUnit(state.activeUnit);
-      const nextType = yearly ? 'number' : 'month';
-      if (el.type !== nextType) el.type = nextType;
-      if (yearly) { el.min = '2020'; el.max = '2099'; if (!/^\d{4}$/.test(el.value)) el.value = defaultFeePeriod(state.activeUnit); }
-      else { el.removeAttribute('min'); el.removeAttribute('max'); if (!/^\d{4}-\d{2}$/.test(el.value)) el.value = defaultFeePeriod(state.activeUnit); }
-      document.getElementById('feeCycleLabel').textContent = yearly ? `Kitaran Yuran: Tahunan (${el.value})` : `Kitaran Yuran: Bulanan (${el.value})`;
-    }
-    function isMemberPaid(member, unitKey, period) { return Boolean((member.fees || {})[period]); }
-
     function applyDetailSectionVisibility() {
       const showAll = activeDetailSection === 'all';
       ['sec-members', 'sec-finance', 'sec-org', 'sec-calendar', 'sec-opr', 'sec-docs', 'sec-services', 'sec-annual-audit'].forEach(id => {
@@ -1029,8 +1073,11 @@
     }
 
     function renderPortalGrid(unitKey, unit) {
-      const period = document.getElementById('feePeriodInput')?.value || defaultFeePeriod(unitKey);
-      const cycleText = isYearlyFeeUnit(unitKey) ? `Tahunan (${period})` : `Bulanan (${period})`;
+      const selectedDate = normalizeFeeDateInput(document.getElementById('feePeriodInput')?.value, unitKey);
+      const cycleKey = feeCycleKeyFromDate(selectedDate, unitKey);
+      const cycleText = isYearlyFeeUnit(unitKey)
+        ? `Tahunan (${cycleKey}) • ${formatMalayDate(selectedDate)}`
+        : `Bulanan (${cycleKey}) • ${formatMalayDate(selectedDate)}`;
       const currentYear = String(new Date().getFullYear());
       const tiles = [
         {
@@ -1066,11 +1113,16 @@
       addAudit(`Eksport CSV kewangan (${unitKey.toUpperCase()})`, unitKey);
     }
     function exportMembersCsv() {
-      const unitKey = state.activeUnit; const period = document.getElementById('feePeriodInput')?.value || defaultFeePeriod(unitKey);
+      const unitKey = state.activeUnit;
+      const selectedDate = normalizeFeeDateInput(document.getElementById('feePeriodInput')?.value, unitKey);
       const rows = state.units[unitKey]?.members || [];
-      const lines = ['Nama,Jawatan / Peranan,Status Ahli,Kitaran Yuran,Tempoh,Status Yuran', ...rows.map(m => [`"${String(m.name || '').replace(/"/g, '""')}"`, `"${String(m.role || '').replace(/"/g, '""')}"`, m.status || 'Aktif', isYearlyFeeUnit(unitKey) ? 'Tahunan' : 'Bulanan', period, isMemberPaid(m, unitKey, period) ? 'Sudah Bayar' : 'Belum Bayar'].join(','))];
+      const lines = ['Nama,Status Ahli,Kitaran Yuran,Tarikh Bayaran,Status Yuran', ...rows.map(m => {
+        const rec = getFeeRecord(m, unitKey, selectedDate);
+        const paid = Boolean(rec);
+        return [`"${String(m.name || '').replace(/"/g, '""')}"`, m.status || 'Aktif', isYearlyFeeUnit(unitKey) ? 'Tahunan' : 'Bulanan', `"${formatMalayDate(rec?.paidDate || selectedDate)}"`, paid ? 'Sudah Bayar' : 'Belum Bayar'].join(',');
+      })];
       downloadBlob(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), `SIPK-KENT_${unitKey}_ahli_yuran.csv`);
-      addAudit(`Eksport CSV ahli & yuran (${unitKey.toUpperCase()}, ${period})`, unitKey);
+      addAudit(`Eksport CSV ahli & yuran (${unitKey.toUpperCase()}, ${formatMalayDate(selectedDate)})`, unitKey);
     }
     function exportUnitJson() {
       const unitKey = state.activeUnit;
@@ -1177,21 +1229,46 @@
     }
 
     function openMemberModal(editIdx = null) {
-      const unitKey = state.activeUnit; const unit = state.units[unitKey];
+      const unitKey = state.activeUnit;
+      const unit = state.units[unitKey];
       const existing = editIdx !== null ? unit.members[editIdx] : null;
-      const period = document.getElementById('feePeriodInput')?.value || defaultFeePeriod(unitKey);
-      const isPaid = existing ? isMemberPaid(existing, unitKey, period) : false;
+      const selectedDate = normalizeFeeDateInput(document.getElementById('feePeriodInput')?.value, unitKey);
+      const feeRec = existing ? getFeeRecord(existing, unitKey, selectedDate) : null;
+      const isPaid = Boolean(feeRec);
+      const savedPaidDate = normalizeFeeDateInput(feeRec?.paidDate || selectedDate, unitKey);
+
       openModal(existing ? 'Kemaskini Ahli & Yuran' : 'Tambah Ahli Aktif', `
         <input id="memName" type="text" placeholder="Nama penuh ahli" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.name || '')}" />
-        <input id="memRole" type="text" placeholder="Jawatan / Peranan" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.role || 'Ahli Aktif')}" />
-        <select id="memStatus" class="w-full border rounded px-3 py-2"><option value="Aktif" ${(existing?.status || 'Aktif') === 'Aktif' ? 'selected' : ''}>Aktif</option><option value="Tidak Aktif" ${existing?.status === 'Tidak Aktif' ? 'selected' : ''}>Tidak Aktif</option></select>
-        <div class="border rounded p-3 bg-slate-50 space-y-2"><div class="text-xs font-semibold text-slate-700">Yuran (${isYearlyFeeUnit(unitKey) ? 'Tahunan' : 'Bulanan'}) — ${escapeAttr(period)}</div><select id="memFeePaid" class="w-full border rounded px-3 py-2 bg-white"><option value="paid" ${isPaid ? 'selected' : ''}>Sudah Bayar</option><option value="unpaid" ${!isPaid ? 'selected' : ''}>Belum Bayar</option></select></div>
+        <select id="memStatus" class="w-full border rounded px-3 py-2">
+          <option value="Aktif" ${(existing?.status || 'Aktif') === 'Aktif' ? 'selected' : ''}>Aktif</option>
+          <option value="Tidak Aktif" ${existing?.status === 'Tidak Aktif' ? 'selected' : ''}>Tidak Aktif</option>
+        </select>
+        <div class="border rounded p-3 bg-slate-50 space-y-2">
+          <div class="text-xs font-semibold text-slate-700">Status Bayar Yuran (${isYearlyFeeUnit(unitKey) ? 'Tahunan' : 'Bulanan'})</div>
+          <select id="memFeePaid" class="w-full border rounded px-3 py-2 bg-white">
+            <option value="paid" ${isPaid ? 'selected' : ''}>Sudah Bayar</option>
+            <option value="unpaid" ${!isPaid ? 'selected' : ''}>Belum Bayar</option>
+          </select>
+          <label class="block text-xs text-slate-600 pt-1">Tarikh Bayaran (Tanggal / Bulan / Tahun)</label>
+          <input id="memFeeDate" type="date" class="w-full border rounded px-3 py-2 bg-white" value="${escapeAttr(savedPaidDate)}" />
+        </div>
       `, async () => {
-        const name = document.getElementById('memName').value.trim(); if (!name) return showToast('Sila masukkan nama ahli.');
-        const fees = { ...(existing?.fees || {}) };
-        if (document.getElementById('memFeePaid').value === 'paid') fees[period] = { paidAt: new Date().toLocaleDateString('ms-MY') }; else delete fees[period];
-        const role = document.getElementById('memRole').value.trim() || 'Ahli Aktif';
+        const name = document.getElementById('memName').value.trim();
+        if (!name) return showToast('Sila masukkan nama ahli.');
         const status = document.getElementById('memStatus').value;
+        const paidChoice = document.getElementById('memFeePaid').value === 'paid';
+        const paidDate = normalizeFeeDateInput(document.getElementById('memFeeDate').value, unitKey);
+        const cycleKey = feeCycleKeyFromDate(paidDate, unitKey);
+
+        const fees = { ...(existing?.fees || {}) };
+        if (paidChoice) {
+          fees[cycleKey] = { paidAt: new Date().toLocaleDateString('ms-MY'), paidDate };
+        } else {
+          delete fees[cycleKey];
+          delete fees[feeCycleKeyFromDate(selectedDate, unitKey)];
+        }
+
+        const role = existing?.role || 'Ahli';
         try {
           if (supabaseReady) {
             if (existing?.id) await sb.from('unit_members').update({ full_name: name, role_title: role, member_status: status, fees }).eq('id', existing.id);
@@ -1199,28 +1276,43 @@
             await syncUnitFromSupabase(unitKey);
           } else {
             const entry = { id: existing?.id || crypto.randomUUID(), name, role, status, fees };
-            if (existing) unit.members[editIdx] = entry; else unit.members.push(entry);
+            if (existing) unit.members[editIdx] = entry;
+            else unit.members.push(entry);
             saveState();
           }
-          await addAudit(`${existing ? 'Kemaskini' : 'Tambah'} ahli ${name} (${unitKey.toUpperCase()}, ${period})`, unitKey);
-          closeModal(); renderApp();
+          await addAudit(`${existing ? 'Kemaskini' : 'Tambah'} ahli ${name} (${unitKey.toUpperCase()}, ${paidChoice ? formatMalayDate(paidDate) : 'Belum Bayar'})`, unitKey);
+          closeModal();
+          renderApp();
         } catch (err) { showToast('Ralat simpan ahli: ' + (err.message || err)); }
       });
     }
+
     async function toggleMemberFee(idx) {
-      const unitKey = state.activeUnit; const unit = state.units[unitKey]; const m = unit.members[idx]; if (!m) return;
-      const period = document.getElementById('feePeriodInput')?.value || defaultFeePeriod(unitKey);
+      const unitKey = state.activeUnit;
+      const unit = state.units[unitKey];
+      const m = unit.members[idx];
+      if (!m) return;
+      const selectedDate = normalizeFeeDateInput(document.getElementById('feePeriodInput')?.value, unitKey);
+      const cycleKey = feeCycleKeyFromDate(selectedDate, unitKey);
       const fees = { ...(m.fees || {}) };
-      const nextPaid = !fees[period];
-      if (nextPaid) fees[period] = { paidAt: new Date().toLocaleDateString('ms-MY') }; else delete fees[period];
+      const nextPaid = !isMemberPaid(m, unitKey, selectedDate);
+      if (nextPaid) {
+        fees[cycleKey] = { paidAt: new Date().toLocaleDateString('ms-MY'), paidDate: selectedDate };
+      } else {
+        delete fees[cycleKey];
+        delete fees[selectedDate];
+      }
       try {
         if (supabaseReady && m.id) { await sb.from('unit_members').update({ fees }).eq('id', m.id); await syncUnitFromSupabase(unitKey); }
         else { m.fees = fees; saveState(); }
-        await addAudit(`Tandakan yuran ${nextPaid ? 'SUDAH BAYAR' : 'BELUM BAYAR'}: ${m.name} (${unitKey.toUpperCase()}, ${period})`, unitKey);
-        showToast(`Yuran ${period} ditandakan ${nextPaid ? 'Sudah Bayar' : 'Belum Bayar'}.`);
-        renderMembersOnly(); renderPortalGrid(unitKey, unit); lucide.createIcons();
+        await addAudit(`Tandakan yuran ${nextPaid ? 'SUDAH BAYAR' : 'BELUM BAYAR'}: ${m.name} (${unitKey.toUpperCase()}, ${formatMalayDate(selectedDate)})`, unitKey);
+        showToast(`Yuran ${formatMalayDate(selectedDate)} ditandakan ${nextPaid ? 'Sudah Bayar' : 'Belum Bayar'}.`);
+        renderMembersOnly();
+        renderPortalGrid(unitKey, unit);
+        lucide.createIcons();
       } catch (err) { showToast('Ralat kemaskini yuran: ' + (err.message || err)); }
     }
+
     async function deleteMember(idx) {
       const unitKey = state.activeUnit; const unit = state.units[unitKey]; const removed = unit.members[idx];
       if (!removed || !confirm(`Padam ahli "${removed.name}"?`)) return;
@@ -1233,24 +1325,40 @@
 
     function renderMembersOnly() {
       syncFeePeriodInput();
-      const unitKey = state.activeUnit; const unit = state.units[unitKey];
-      const period = document.getElementById('feePeriodInput')?.value || defaultFeePeriod(unitKey);
+      const unitKey = state.activeUnit;
+      const unit = state.units[unitKey];
+      const selectedDate = normalizeFeeDateInput(document.getElementById('feePeriodInput')?.value, unitKey);
       const feeFilter = document.getElementById('feeStatusFilter')?.value || 'all';
       const q = (document.getElementById('memberSearch')?.value || '').trim().toLowerCase();
       const total = unit.members.length;
-      const paidCount = unit.members.filter(m => isMemberPaid(m, unitKey, period)).length;
+      const paidCount = unit.members.filter(m => isMemberPaid(m, unitKey, selectedDate)).length;
       document.getElementById('feeTotalCount').textContent = String(total);
       document.getElementById('feePaidCount').textContent = String(paidCount);
       document.getElementById('feeUnpaidCount').textContent = String(total - paidCount);
-      const filtered = unit.members.map((m, idx) => ({ m, idx, paid: isMemberPaid(m, unitKey, period) })).filter(({ m, paid }) => {
-        if (feeFilter === 'paid' && !paid) return false;
-        if (feeFilter === 'unpaid' && paid) return false;
-        if (q && !m.name.toLowerCase().includes(q) && !(m.role || '').toLowerCase().includes(q)) return false;
-        return true;
-      });
+      const filtered = unit.members
+        .map((m, idx) => ({ m, idx, rec: getFeeRecord(m, unitKey, selectedDate) }))
+        .filter(({ m, rec }) => {
+          const paid = Boolean(rec);
+          if (feeFilter === 'paid' && !paid) return false;
+          if (feeFilter === 'unpaid' && paid) return false;
+          if (q && !m.name.toLowerCase().includes(q) && !(m.status || '').toLowerCase().includes(q)) return false;
+          return true;
+        });
       document.getElementById('memberTableBody').innerHTML = filtered.length
-        ? filtered.map(({ m, idx, paid }) => `<tr><td class="py-2 font-medium">${m.name}</td><td>${m.role}</td><td><span class="px-2 py-0.5 rounded text-xs ${m.status === 'Aktif' ? 'bg-slate-200 text-slate-800' : 'bg-slate-100 text-slate-500'}">${m.status}</span></td><td><button type="button" onclick="toggleMemberFee(${idx})" class="no-print px-2 py-0.5 rounded text-xs font-medium ${paid ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${paid ? 'Sudah Bayar' : 'Belum Bayar'}</button></td><td class="no-print text-right whitespace-nowrap space-x-2 text-xs"><button onclick="openMemberModal(${idx})" class="text-portal hover:underline">Edit</button><button onclick="deleteMember(${idx})" class="text-red-600 hover:underline">Padam</button></td></tr>`).join('')
-        : '<tr><td colspan="5" class="py-3 text-slate-500">Tiada ahli sepadan atau belum direkodkan.</td></tr>';
+        ? filtered.map(({ m, idx, rec }) => {
+            const paid = Boolean(rec);
+            const dateLabel = rec?.paidDate ? ` • ${escapeAttr(formatMalayDate(rec.paidDate))}` : '';
+            return `<tr>
+              <td class="py-2 font-medium">${escapeAttr(m.name)}</td>
+              <td><span class="px-2 py-0.5 rounded text-xs ${m.status === 'Aktif' ? 'bg-slate-200 text-slate-800' : 'bg-slate-100 text-slate-500'}">${escapeAttr(m.status)}</span></td>
+              <td><button type="button" onclick="toggleMemberFee(${idx})" class="no-print px-2 py-0.5 rounded text-xs font-medium ${paid ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${paid ? 'Sudah Bayar' : 'Belum Bayar'}${dateLabel}</button></td>
+              <td class="no-print text-right whitespace-nowrap space-x-2 text-xs">
+                <button onclick="openMemberModal(${idx})" class="text-portal hover:underline">Edit</button>
+                <button onclick="deleteMember(${idx})" class="text-red-600 hover:underline">Padam</button>
+              </td>
+            </tr>`;
+          }).join('')
+        : '<tr><td colspan="4" class="py-3 text-slate-500">Tiada ahli sepadan atau belum direkodkan.</td></tr>';
     }
 
     function openOrgModal(editIdx = null) {
