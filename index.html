@@ -283,31 +283,18 @@
         <section id="sec-members" class="bg-white border border-slate-300 p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="font-bold text-portal uppercase">Senarai Ahli Aktif & Status Yuran</h3>
-              <p id="feeCycleLabel" class="text-xs text-slate-500">Kitaran Yuran: Tahunan</p>
+              <h3 class="font-bold text-portal uppercase">Senarai Ahli</h3>
             </div>
             <div class="flex flex-wrap items-center gap-2 no-print">
-              <input id="feePeriodInput" type="date" onchange="renderMembersOnly(); renderPortalGrid(state.activeUnit, state.units[state.activeUnit]); lucide.createIcons();" class="text-xs border rounded px-2.5 py-1.5 w-36" />
-              <select id="feeStatusFilter" onchange="renderMembersOnly()" class="text-xs border rounded px-2 py-1.5">
-                <option value="all">Semua Yuran</option>
-                <option value="paid">Sudah Bayar</option>
-                <option value="unpaid">Belum Bayar</option>
-              </select>
-              <input id="memberSearch" type="text" oninput="renderMembersOnly()" placeholder="Cari nama / status..." class="text-xs border rounded px-2.5 py-1.5 w-36" />
+              <input id="memberSearch" type="text" oninput="renderMembersOnly()" placeholder="Cari nama / status..." class="text-xs border rounded px-2.5 py-1.5 w-44" />
               <button onclick="openMemberModal()" class="text-xs bg-navy text-white px-3 py-1.5 rounded">+ Tambah Ahli</button>
             </div>
-          </div>
-
-          <div class="grid grid-cols-3 gap-3 text-center">
-            <div class="border p-2.5 bg-slate-50"><div class="text-[11px] text-slate-500">Jumlah Ahli</div><div id="feeTotalCount" class="text-base font-bold text-slate-900">0</div></div>
-            <div class="border p-2.5 bg-emerald-50/70"><div class="text-[11px] text-emerald-700">Sudah Bayar</div><div id="feePaidCount" class="text-base font-bold text-emerald-700">0</div></div>
-            <div class="border p-2.5 bg-rose-50/70"><div class="text-[11px] text-rose-700">Belum Bayar</div><div id="feeUnpaidCount" class="text-base font-bold text-rose-700">0</div></div>
           </div>
 
           <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
               <thead class="border-b text-slate-500">
-                <tr><th class="py-2">Nama</th><th>Status Ahli</th><th>Status Bayar Yuran</th><th class="no-print text-right">Tindakan</th></tr>
+                <tr><th class="py-2">Nama Ahli</th><th>Status Ahli</th><th class="no-print text-right">Tindakan</th></tr>
               </thead>
               <tbody id="memberTableBody" class="divide-y"></tbody>
             </table>
@@ -747,20 +734,6 @@
       return `${Number(d)} ${monthName} ${y}`;
     }
 
-    function syncFeePeriodInput() {
-      const el = document.getElementById('feePeriodInput');
-      if (!el) return;
-      if (el.type !== 'date') el.type = 'date';
-      el.removeAttribute('min');
-      el.removeAttribute('max');
-      el.value = normalizeFeeDateInput(el.value, state.activeUnit);
-      const yearly = isYearlyFeeUnit(state.activeUnit);
-      const cycleKey = feeCycleKeyFromDate(el.value, state.activeUnit);
-      document.getElementById('feeCycleLabel').textContent = yearly
-        ? `Kitaran Yuran: Tahunan (${cycleKey}) • Tarikh: ${formatMalayDate(el.value)}`
-        : `Kitaran Yuran: Bulanan (${cycleKey}) • Tarikh: ${formatMalayDate(el.value)}`;
-    }
-
     function getFeeRecord(member, unitKey, dateStr) {
       const fees = member.fees || {};
       const normDate = normalizeFeeDateInput(dateStr, unitKey);
@@ -768,10 +741,6 @@
       if (fees[normDate]) return fees[normDate];
       if (fees[cycleKey]) return fees[cycleKey];
       return null;
-    }
-
-    function isMemberPaid(member, unitKey, dateStr) {
-      return Boolean(getFeeRecord(member, unitKey, dateStr));
     }
 
     function isMemberPaidForYear(member, unitKey, year) {
@@ -1011,22 +980,18 @@
     async function openUnitDashboard(unitKey) {
       const u = currentUser(); if (!canAccessUnit(u, unitKey)) return showToast('Akses dashboard unit ini dihadkan.');
       state.activeUnit = unitKey; viewMode = 'grid'; activeDetailSection = 'all';
-      const periodEl = document.getElementById('feePeriodInput'); if (periodEl) periodEl.value = defaultFeePeriod(unitKey);
       await syncUnitFromSupabase(unitKey);
       saveState(); renderApp();
     }
-    async function openUnitModule(unitKey, sectionId, feeFilter = null) {
+    async function openUnitModule(unitKey, sectionId) {
       const u = currentUser(); if (!canAccessUnit(u, unitKey)) return showToast('Akses dashboard unit ini dihadkan.');
       state.activeUnit = unitKey;
-      const periodEl = document.getElementById('feePeriodInput'); if (periodEl) periodEl.value = defaultFeePeriod(unitKey);
-      if (feeFilter) { const sel = document.getElementById('feeStatusFilter'); if (sel) sel.value = feeFilter; }
       activeDetailSection = sectionId || 'all'; viewMode = 'detail';
       await syncUnitFromSupabase(unitKey);
       saveState(); renderApp(); window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    function switchViewMode(mode, sectionId = null, feeFilter = null) {
+    function switchViewMode(mode, sectionId = null) {
       viewMode = mode;
-      if (feeFilter) { const sel = document.getElementById('feeStatusFilter'); if (sel) sel.value = feeFilter; }
       if (mode === 'detail') activeDetailSection = sectionId || 'all';
       renderApp();
       if (mode === 'detail') window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1034,7 +999,7 @@
 
     function renderMainHub(user) {
       const unitModules = (key) => [
-        { label: 'Keahlian dan Yuran', fn: `openUnitModule('${key}','sec-members','all')` },
+        { label: 'Senarai Ahli', fn: `openUnitModule('${key}','sec-members')` },
         { label: 'Kewangan dan Perbelanjaan', fn: `openUnitModule('${key}','sec-finance')` },
         { label: 'Carta Organisasi', fn: `openUnitModule('${key}','sec-org')` },
         { label: 'Takwim Tahunan', fn: `openUnitModule('${key}','sec-calendar')` },
@@ -1073,28 +1038,22 @@
     }
 
     function renderPortalGrid(unitKey, unit) {
-      const selectedDate = normalizeFeeDateInput(document.getElementById('feePeriodInput')?.value, unitKey);
-      const cycleKey = feeCycleKeyFromDate(selectedDate, unitKey);
-      const cycleText = isYearlyFeeUnit(unitKey)
-        ? `Tahunan (${cycleKey}) • ${formatMalayDate(selectedDate)}`
-        : `Bulanan (${cycleKey}) • ${formatMalayDate(selectedDate)}`;
       const currentYear = String(new Date().getFullYear());
       const tiles = [
         {
-          title: 'KEAHLIAN & YURAN',
+          title: 'SENARAI AHLI',
           icon: 'users',
           bg: 'bg-sky-100 text-sky-900',
           rows: [
             { type: 'link', label: 'Tambah ahli', fn: 'openMemberModal()' },
-            { type: 'link', label: `Senarai ahli (${unit.members.length})`, fn: "switchViewMode('detail','sec-members','all')" },
-            { type: 'link', label: 'Status bayaran yuran', fn: "switchViewMode('detail','sec-members','paid')" }
+            { type: 'link', label: `Senarai ahli (${unit.members.length})`, fn: "switchViewMode('detail','sec-members')" }
           ]
         },
-        { title: 'KEWANGAN & PERBELANJAAN', icon: 'wallet', bg: 'bg-emerald-100 text-emerald-900', rows: [{ type: 'muted', label: `Kitaran Yuran: ${cycleText}` }, { type: 'link', label: `Penyata Perbelanjaan (${unit.finance.length})`, fn: "switchViewMode('detail','sec-finance')" }, { type: 'link', label: 'Tambah Rekod Kewangan', fn: 'openFinanceModal()' }, { type: 'link', label: 'Eksport CSV Kewangan', fn: 'exportFinanceCsv()' }] },
+        { title: 'KEWANGAN & PERBELANJAAN', icon: 'wallet', bg: 'bg-emerald-100 text-emerald-900', rows: [{ type: 'link', label: `Penyata Perbelanjaan (${unit.finance.length})`, fn: "switchViewMode('detail','sec-finance')" }, { type: 'link', label: 'Tambah Rekod Kewangan', fn: 'openFinanceModal()' }, { type: 'link', label: 'Eksport CSV Kewangan', fn: 'exportFinanceCsv()' }] },
         { title: 'CARTA ORGANISASI', icon: 'network', bg: 'bg-indigo-100 text-indigo-900', rows: [{ type: 'link', label: `Senarai Jawatan (${unit.org.length})`, fn: "switchViewMode('detail','sec-org')" }, { type: 'link', label: 'Tambah Jawatan Carta Organisasi', fn: 'openOrgModal()' }] },
         { title: 'TAKWIM TAHUNAN', icon: 'calendar-days', bg: 'bg-amber-100 text-amber-900', rows: [{ type: 'link', label: `Senarai Program (${unit.calendar.length})`, fn: "switchViewMode('detail','sec-calendar')" }, { type: 'link', label: 'Tambah Program Takwim', fn: 'openCalendarModal()' }] },
         { title: 'OPR & DOKUMENTASI', icon: 'clipboard-check', bg: 'bg-purple-100 text-purple-900', rows: [{ type: 'link', label: `Dokumentasi Bergambar & OPR (${unit.opr.length})`, fn: "switchViewMode('detail','sec-opr')" }, { type: 'link', label: 'Muat Naik Gambar & OPR', fn: 'openOprModal()' }, { type: 'link', label: `Kertas Cadangan & Minit (${unit.docs.length})`, fn: "switchViewMode('detail','sec-docs')" }] },
-        { title: 'LAPORAN & AUDIT', icon: 'bar-chart-3', bg: 'bg-rose-100 text-rose-900', rows: [{ type: 'link', label: `Pelaporan Tahunan Automatik (${currentYear})`, fn: "switchViewMode('detail','sec-annual-audit')" }, { type: 'link', label: 'Muat Turun CSV Tahunan', fn: 'exportAnnualReportCsv()' }, { type: 'link', label: 'Muat Turun Laporan Tahunan (HTML)', fn: 'downloadAnnualReportHtml()' }, { type: 'link', label: 'Eksport CSV Ahli & Status Yuran', fn: 'exportMembersCsv()' }, { type: 'link', label: 'Backup JSON Unit', fn: 'exportUnitJson()' }, { type: 'link', label: `Log Audit Keselamatan (${state.audit.length})`, fn: "switchViewMode('accounts')" }] },
+        { title: 'LAPORAN & AUDIT', icon: 'bar-chart-3', bg: 'bg-rose-100 text-rose-900', rows: [{ type: 'link', label: `Pelaporan Tahunan Automatik (${currentYear})`, fn: "switchViewMode('detail','sec-annual-audit')" }, { type: 'link', label: 'Muat Turun CSV Tahunan', fn: 'exportAnnualReportCsv()' }, { type: 'link', label: 'Muat Turun Laporan Tahunan (HTML)', fn: 'downloadAnnualReportHtml()' }, { type: 'link', label: 'Eksport CSV Ahli', fn: 'exportMembersCsv()' }, { type: 'link', label: 'Backup JSON Unit', fn: 'exportUnitJson()' }, { type: 'link', label: `Log Audit Keselamatan (${state.audit.length})`, fn: "switchViewMode('accounts')" }] },
         { title: 'MODUL PERKHIDMATAN', icon: 'book-open', bg: 'bg-teal-100 text-teal-900', rows: [{ type: 'link', label: `Senarai Panduan Perkhidmatan (${unit.services.length})`, fn: "switchViewMode('detail','sec-services')" }, { type: 'link', label: 'Tambah Modul Perkhidmatan', fn: 'openServiceModal()' }] }
       ];
       document.getElementById('portalGrid').innerHTML = tiles.map(t => `<div class="portal-tile"><div class="flex items-start justify-between gap-3"><h3 class="text-sm font-extrabold uppercase tracking-wide text-portal leading-snug">${t.title}</h3><div class="portal-icon ${t.bg}"><i data-lucide="${t.icon}" class="w-7 h-7"></i></div></div><ul class="mt-3 space-y-1">${t.rows.map(r => r.type === 'link' ? `<li class="flex items-start gap-1.5"><span class="text-slate-500 text-xs mt-1">•</span><button type="button" class="portal-link" onclick="${r.fn}">${r.label}</button></li>` : `<li class="flex items-start gap-1.5"><span class="text-slate-400 text-xs mt-1">▸</span><span class="portal-muted">${r.label}</span></li>`).join('')}</ul></div>`).join('');
@@ -1114,15 +1073,10 @@
     }
     function exportMembersCsv() {
       const unitKey = state.activeUnit;
-      const selectedDate = normalizeFeeDateInput(document.getElementById('feePeriodInput')?.value, unitKey);
       const rows = state.units[unitKey]?.members || [];
-      const lines = ['Nama,Status Ahli,Kitaran Yuran,Tarikh Bayaran,Status Yuran', ...rows.map(m => {
-        const rec = getFeeRecord(m, unitKey, selectedDate);
-        const paid = Boolean(rec);
-        return [`"${String(m.name || '').replace(/"/g, '""')}"`, m.status || 'Aktif', isYearlyFeeUnit(unitKey) ? 'Tahunan' : 'Bulanan', `"${formatMalayDate(rec?.paidDate || selectedDate)}"`, paid ? 'Sudah Bayar' : 'Belum Bayar'].join(',');
-      })];
-      downloadBlob(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), `SIPK-KENT_${unitKey}_ahli_yuran.csv`);
-      addAudit(`Eksport CSV ahli & yuran (${unitKey.toUpperCase()}, ${formatMalayDate(selectedDate)})`, unitKey);
+      const lines = ['Nama Ahli,Status Ahli', ...rows.map(m => [`"${String(m.name || '').replace(/"/g, '""')}"`, m.status || 'Aktif'].join(','))];
+      downloadBlob(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), `SIPK-KENT_${unitKey}_senarai_ahli.csv`);
+      addAudit(`Eksport CSV senarai ahli (${unitKey.toUpperCase()})`, unitKey);
     }
     function exportUnitJson() {
       const unitKey = state.activeUnit;
@@ -1233,7 +1187,7 @@
       const unit = state.units[unitKey];
       const existing = editIdx !== null ? unit.members[editIdx] : null;
 
-      openModal(existing ? 'Kemaskini Ahli' : 'Tambah Ahli Aktif', `
+      openModal(existing ? 'Kemaskini Ahli' : 'Tambah Ahli', `
         <input id="memName" type="text" placeholder="Nama penuh ahli" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.name || '')}" />
         <select id="memStatus" class="w-full border rounded px-3 py-2">
           <option value="Aktif" ${(existing?.status || 'Aktif') === 'Aktif' ? 'selected' : ''}>Aktif</option>
@@ -1264,32 +1218,6 @@
       });
     }
 
-    async function toggleMemberFee(idx) {
-      const unitKey = state.activeUnit;
-      const unit = state.units[unitKey];
-      const m = unit.members[idx];
-      if (!m) return;
-      const selectedDate = normalizeFeeDateInput(document.getElementById('feePeriodInput')?.value, unitKey);
-      const cycleKey = feeCycleKeyFromDate(selectedDate, unitKey);
-      const fees = { ...(m.fees || {}) };
-      const nextPaid = !isMemberPaid(m, unitKey, selectedDate);
-      if (nextPaid) {
-        fees[cycleKey] = { paidAt: new Date().toLocaleDateString('ms-MY'), paidDate: selectedDate };
-      } else {
-        delete fees[cycleKey];
-        delete fees[selectedDate];
-      }
-      try {
-        if (supabaseReady && m.id) { await sb.from('unit_members').update({ fees }).eq('id', m.id); await syncUnitFromSupabase(unitKey); }
-        else { m.fees = fees; saveState(); }
-        await addAudit(`Tandakan yuran ${nextPaid ? 'SUDAH BAYAR' : 'BELUM BAYAR'}: ${m.name} (${unitKey.toUpperCase()}, ${formatMalayDate(selectedDate)})`, unitKey);
-        showToast(`Yuran ${formatMalayDate(selectedDate)} ditandakan ${nextPaid ? 'Sudah Bayar' : 'Belum Bayar'}.`);
-        renderMembersOnly();
-        renderPortalGrid(unitKey, unit);
-        lucide.createIcons();
-      } catch (err) { showToast('Ralat kemaskini yuran: ' + (err.message || err)); }
-    }
-
     async function deleteMember(idx) {
       const unitKey = state.activeUnit; const unit = state.units[unitKey]; const removed = unit.members[idx];
       if (!removed || !confirm(`Padam ahli "${removed.name}"?`)) return;
@@ -1301,41 +1229,25 @@
     }
 
     function renderMembersOnly() {
-      syncFeePeriodInput();
       const unitKey = state.activeUnit;
       const unit = state.units[unitKey];
-      const selectedDate = normalizeFeeDateInput(document.getElementById('feePeriodInput')?.value, unitKey);
-      const feeFilter = document.getElementById('feeStatusFilter')?.value || 'all';
       const q = (document.getElementById('memberSearch')?.value || '').trim().toLowerCase();
-      const total = unit.members.length;
-      const paidCount = unit.members.filter(m => isMemberPaid(m, unitKey, selectedDate)).length;
-      document.getElementById('feeTotalCount').textContent = String(total);
-      document.getElementById('feePaidCount').textContent = String(paidCount);
-      document.getElementById('feeUnpaidCount').textContent = String(total - paidCount);
       const filtered = unit.members
-        .map((m, idx) => ({ m, idx, rec: getFeeRecord(m, unitKey, selectedDate) }))
-        .filter(({ m, rec }) => {
-          const paid = Boolean(rec);
-          if (feeFilter === 'paid' && !paid) return false;
-          if (feeFilter === 'unpaid' && paid) return false;
+        .map((m, idx) => ({ m, idx }))
+        .filter(({ m }) => {
           if (q && !m.name.toLowerCase().includes(q) && !(m.status || '').toLowerCase().includes(q)) return false;
           return true;
         });
       document.getElementById('memberTableBody').innerHTML = filtered.length
-        ? filtered.map(({ m, idx, rec }) => {
-            const paid = Boolean(rec);
-            const dateLabel = rec?.paidDate ? ` • ${escapeAttr(formatMalayDate(rec.paidDate))}` : '';
-            return `<tr>
-              <td class="py-2 font-medium">${escapeAttr(m.name)}</td>
-              <td><span class="px-2 py-0.5 rounded text-xs ${m.status === 'Aktif' ? 'bg-slate-200 text-slate-800' : 'bg-slate-100 text-slate-500'}">${escapeAttr(m.status)}</span></td>
-              <td><button type="button" onclick="toggleMemberFee(${idx})" class="no-print px-2 py-0.5 rounded text-xs font-medium ${paid ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${paid ? 'Sudah Bayar' : 'Belum Bayar'}${dateLabel}</button></td>
-              <td class="no-print text-right whitespace-nowrap space-x-2 text-xs">
-                <button onclick="openMemberModal(${idx})" class="text-portal hover:underline">Edit</button>
-                <button onclick="deleteMember(${idx})" class="text-red-600 hover:underline">Padam</button>
-              </td>
-            </tr>`;
-          }).join('')
-        : '<tr><td colspan="4" class="py-3 text-slate-500">Tiada ahli sepadan atau belum direkodkan.</td></tr>';
+        ? filtered.map(({ m, idx }) => `<tr>
+            <td class="py-2 font-medium">${escapeAttr(m.name)}</td>
+            <td><span class="px-2 py-0.5 rounded text-xs ${m.status === 'Aktif' ? 'bg-slate-200 text-slate-800' : 'bg-slate-100 text-slate-500'}">${escapeAttr(m.status)}</span></td>
+            <td class="no-print text-right whitespace-nowrap space-x-2 text-xs">
+              <button onclick="openMemberModal(${idx})" class="text-portal hover:underline">Edit</button>
+              <button onclick="deleteMember(${idx})" class="text-red-600 hover:underline">Padam</button>
+            </td>
+          </tr>`).join('')
+        : '<tr><td colspan="3" class="py-3 text-slate-500">Tiada ahli sepadan atau belum direkodkan.</td></tr>';
     }
 
     function openOrgModal(editIdx = null) {
@@ -1591,11 +1503,11 @@
       }
 
       const titles = {
-        akrab: ['Dashboard AKRAB Kent', 'Yuran Tahunan • Ahli Aktif, Carta Organisasi, Takwim Tahunan, OPR, Fail Rasmi, Modul Perkhidmatan & Kewangan'],
-        upsk: ['Dashboard UPsK', 'Yuran Bulanan • Unit Psikologi & Kaunseling IPG Kampus Kent'],
-        prsd: ['Dashboard PRSD', 'Yuran Bulanan • Pembimbing Rakan Siswa Pendidik IPG Kampus Kent']
+        akrab: ['Dashboard AKRAB Kent', 'Senarai Ahli, Carta Organisasi, Takwim Tahunan, OPR, Fail Rasmi, Modul Perkhidmatan & Kewangan'],
+        upsk: ['Dashboard UPsK', 'Unit Psikologi & Kaunseling IPG Kampus Kent'],
+        prsd: ['Dashboard PRSD', 'Pembimbing Rakan Siswa Pendidik IPG Kampus Kent']
       };
-      const sectionLabels = { 'sec-members': 'Keahlian & Yuran', 'sec-finance': 'Kewangan & Perbelanjaan', 'sec-org': 'Carta Organisasi', 'sec-calendar': 'Takwim Tahunan', 'sec-opr': 'Dokumentasi OPR', 'sec-docs': 'Kertas Cadangan & Minit Mesyuarat', 'sec-services': 'Modul Perkhidmatan', 'sec-annual-audit': 'Pelaporan Tahunan Automatik', all: 'Semua Modul Unit' };
+      const sectionLabels = { 'sec-members': 'Senarai Ahli', 'sec-finance': 'Kewangan & Perbelanjaan', 'sec-org': 'Carta Organisasi', 'sec-calendar': 'Takwim Tahunan', 'sec-opr': 'Dokumentasi OPR', 'sec-docs': 'Kertas Cadangan & Minit Mesyuarat', 'sec-services': 'Modul Perkhidmatan', 'sec-annual-audit': 'Pelaporan Tahunan Automatik', all: 'Semua Modul Unit' };
       const [t, s] = titles[state.activeUnit];
       document.getElementById('headerUnitBadge').textContent = `Unit ${state.activeUnit.toUpperCase()}`;
       document.getElementById('unitTitle').textContent = viewMode === 'detail' ? `${t} — ${sectionLabels[activeDetailSection] || ''}` : t;
