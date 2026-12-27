@@ -1232,43 +1232,20 @@
       const unitKey = state.activeUnit;
       const unit = state.units[unitKey];
       const existing = editIdx !== null ? unit.members[editIdx] : null;
-      const selectedDate = normalizeFeeDateInput(document.getElementById('feePeriodInput')?.value, unitKey);
-      const feeRec = existing ? getFeeRecord(existing, unitKey, selectedDate) : null;
-      const isPaid = Boolean(feeRec);
-      const savedPaidDate = normalizeFeeDateInput(feeRec?.paidDate || selectedDate, unitKey);
 
-      openModal(existing ? 'Kemaskini Ahli & Yuran' : 'Tambah Ahli Aktif', `
+      openModal(existing ? 'Kemaskini Ahli' : 'Tambah Ahli Aktif', `
         <input id="memName" type="text" placeholder="Nama penuh ahli" class="w-full border rounded px-3 py-2" value="${escapeAttr(existing?.name || '')}" />
         <select id="memStatus" class="w-full border rounded px-3 py-2">
           <option value="Aktif" ${(existing?.status || 'Aktif') === 'Aktif' ? 'selected' : ''}>Aktif</option>
           <option value="Tidak Aktif" ${existing?.status === 'Tidak Aktif' ? 'selected' : ''}>Tidak Aktif</option>
         </select>
-        <div class="border rounded p-3 bg-slate-50 space-y-2">
-          <div class="text-xs font-semibold text-slate-700">Status Bayar Yuran (${isYearlyFeeUnit(unitKey) ? 'Tahunan' : 'Bulanan'})</div>
-          <select id="memFeePaid" class="w-full border rounded px-3 py-2 bg-white">
-            <option value="paid" ${isPaid ? 'selected' : ''}>Sudah Bayar</option>
-            <option value="unpaid" ${!isPaid ? 'selected' : ''}>Belum Bayar</option>
-          </select>
-          <label class="block text-xs text-slate-600 pt-1">Tarikh Bayaran (Tanggal / Bulan / Tahun)</label>
-          <input id="memFeeDate" type="date" class="w-full border rounded px-3 py-2 bg-white" value="${escapeAttr(savedPaidDate)}" />
-        </div>
       `, async () => {
         const name = document.getElementById('memName').value.trim();
         if (!name) return showToast('Sila masukkan nama ahli.');
         const status = document.getElementById('memStatus').value;
-        const paidChoice = document.getElementById('memFeePaid').value === 'paid';
-        const paidDate = normalizeFeeDateInput(document.getElementById('memFeeDate').value, unitKey);
-        const cycleKey = feeCycleKeyFromDate(paidDate, unitKey);
-
         const fees = { ...(existing?.fees || {}) };
-        if (paidChoice) {
-          fees[cycleKey] = { paidAt: new Date().toLocaleDateString('ms-MY'), paidDate };
-        } else {
-          delete fees[cycleKey];
-          delete fees[feeCycleKeyFromDate(selectedDate, unitKey)];
-        }
-
         const role = existing?.role || 'Ahli';
+
         try {
           if (supabaseReady) {
             if (existing?.id) await sb.from('unit_members').update({ full_name: name, role_title: role, member_status: status, fees }).eq('id', existing.id);
@@ -1280,7 +1257,7 @@
             else unit.members.push(entry);
             saveState();
           }
-          await addAudit(`${existing ? 'Kemaskini' : 'Tambah'} ahli ${name} (${unitKey.toUpperCase()}, ${paidChoice ? formatMalayDate(paidDate) : 'Belum Bayar'})`, unitKey);
+          await addAudit(`${existing ? 'Kemaskini' : 'Tambah'} ahli ${name} (${unitKey.toUpperCase()}, ${status})`, unitKey);
           closeModal();
           renderApp();
         } catch (err) { showToast('Ralat simpan ahli: ' + (err.message || err)); }
