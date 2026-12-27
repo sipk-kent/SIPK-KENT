@@ -280,7 +280,7 @@
 
       <!-- 2. PANEL KERJA -->
       <div id="unitDetailPanels" class="hidden space-y-6">
-        <!-- MODUL SENARAI AHLI (GAYA E-KHAIRAT / GAMBAR 1, TANPA NO. I.C, SURAU -> JABATAN/UNIT) -->
+        <!-- MODUL SENARAI AHLI -->
         <section id="sec-members" class="bg-white border border-slate-300 p-5 space-y-4">
           <div class="text-xs text-slate-500 flex items-center gap-1.5">
             <span>Home</span><span>›</span><span>Dashboard</span><span>›</span><span class="text-emerald-700 font-medium">Ahli</span>
@@ -338,7 +338,7 @@
           </div>
         </section>
 
-        <!-- MODUL STATUS BAYARAN YURAN (GAYA YEARLY REPORT / GAMBAR 2) -->
+        <!-- MODUL STATUS BAYARAN YURAN -->
         <section id="sec-fees-matrix" class="bg-white border border-slate-300 rounded-lg overflow-hidden shadow-sm">
           <div class="bg-gradient-to-r from-sky-600 to-blue-500 text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -607,7 +607,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'sipk_kent_state_v6';
+    const STORAGE_KEY = 'sipk_kent_state_v7';
     const MONTHS_SHORT = ['Jan', 'Feb', 'Mac', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     let financeChartInstance = null;
     let viewMode = 'main';
@@ -638,7 +638,7 @@
     let state = loadState();
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('sipk_kent_state_v5');
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('sipk_kent_state_v6') || localStorage.getItem('sipk_kent_state_v5');
         if (!raw) return structuredClone(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
         return {
