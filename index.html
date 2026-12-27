@@ -241,8 +241,8 @@
           <button type="button" id="backToUnitGridBtn" onclick="switchViewMode('grid')" class="hidden text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">← Dashboard Unit</button>
           <button type="button" id="showAllModulesBtn" onclick="switchViewMode('detail', 'all')" class="hidden text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">Semua Modul Unit</button>
           <button type="button" id="backToGridBtn" onclick="switchViewMode('main')" class="hidden text-xs bg-navy text-white px-3 py-1.5 rounded font-medium">← Kembali ke Menu Utama</button>
-          <button type="button" onclick="syncAllFromSupabase(true)" class="text-xs bg-emerald-700 text-white hover:bg-emerald-800 px-3 py-1.5 rounded font-medium">Segerak Supabase</button>
-          <button type="button" onclick="migrateLocalToSupabase()" class="text-xs bg-amber-600 text-white hover:bg-amber-700 px-3 py-1.5 rounded font-medium">Migrasi ke Supabase</button>
+          <button type="button" id="syncSupabaseBtn" onclick="syncAllFromSupabase(true)" class="text-xs bg-emerald-700 text-white hover:bg-emerald-800 px-3 py-1.5 rounded font-medium">Segerak Supabase</button>
+          <button type="button" id="migrateSupabaseBtn" onclick="migrateLocalToSupabase()" class="text-xs bg-amber-600 text-white hover:bg-amber-700 px-3 py-1.5 rounded font-medium">Migrasi ke Supabase</button>
           <button type="button" onclick="window.print()" class="text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">Cetak Laporan</button>
           <button type="button" onclick="exportFinanceCsv()" class="text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">CSV Kewangan</button>
           <button type="button" onclick="exportMembersCsv()" class="text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">CSV Ahli</button>
@@ -803,8 +803,8 @@
 
     async function syncAllFromSupabase(notify = false) {
       const profile = await loadSupabaseSessionAndProfile();
-      if (!profile) {
-        if (notify) showToast('Sila log masuk dengan akaun Supabase Auth untuk menyegerak.');
+      if (!profile || !supabaseReady || !authUserId) {
+        if (notify) showToast('Akses Supabase hanya untuk log masuk e-mel Auth.');
         return;
       }
       const allowedUnits = ['upsk', 'akrab', 'prsd'].filter(k => canAccessUnit(profile, k));
@@ -817,7 +817,9 @@
 
     async function migrateLocalToSupabase() {
       const profile = await loadSupabaseSessionAndProfile();
-      if (!profile) return showToast('Sila log masuk dengan akaun Supabase Auth dahulu.');
+      if (!profile || !supabaseReady || !authUserId) {
+        return showToast('Akses Supabase hanya untuk log masuk e-mel Auth.');
+      }
       showToast('Memindahkan data lokal ke Supabase...');
       try {
         for (const unitKey of ['upsk', 'akrab', 'prsd']) {
@@ -1071,7 +1073,7 @@
       }).join('');
     }
     function saveAssignedRoleCred(userId) {
-      const actor = currentUser(); if (!actor || actor.role !== 'admin') return showToast('Hanya Admin Sistem dibenarkan.');
+      const actor = currentUser(); if (!actor || actor.role !== 'admin' || !supabaseReady) return showToast('Hanya Admin Supabase Auth dibenarkan.');
       ensureAssignedRoleUsers();
       const meta = ASSIGNED_ROLE_ACCOUNTS.find(a => a.id === userId); const target = state.users.find(u => u.id === userId); if (!meta || !target) return;
       const newId = (document.getElementById(`assignedId_${userId}`)?.value || '').trim();
@@ -1082,7 +1084,7 @@
       showToast(`Kredensial ${meta.name} berjaya disimpan.`); renderApp();
     }
     function resetAssignedRoleDefault(userId) {
-      const actor = currentUser(); if (!actor || actor.role !== 'admin') return showToast('Hanya Admin Sistem dibenarkan.');
+      const actor = currentUser(); if (!actor || actor.role !== 'admin' || !supabaseReady) return showToast('Hanya Admin Supabase Auth dibenarkan.');
       ensureAssignedRoleUsers();
       const meta = ASSIGNED_ROLE_ACCOUNTS.find(a => a.id === userId); const target = state.users.find(u => u.id === userId); if (!meta || !target) return;
       if (!confirm(`Reset ${meta.name} ke lalai?`)) return;
@@ -1090,7 +1092,7 @@
       addAudit(`Admin reset ${meta.name} ke lalai`); showToast(`${meta.name} direset.`); renderApp();
     }
     function resetAllAssignedRolesToDefault() {
-      const actor = currentUser(); if (!actor || actor.role !== 'admin') return showToast('Hanya Admin Sistem dibenarkan.');
+      const actor = currentUser(); if (!actor || actor.role !== 'admin' || !supabaseReady) return showToast('Hanya Admin Supabase Auth dibenarkan.');
       if (!confirm('Reset semua akaun peranan ke lalai?')) return;
       ensureAssignedRoleUsers();
       ASSIGNED_ROLE_ACCOUNTS.forEach(meta => { const t = state.users.find(u => u.id === meta.id); if (t) { t.username = meta.defaultUsername; t.passwordHash = meta.defaultPassword; t.name = meta.name; t.role = meta.role; } });
@@ -1101,7 +1103,7 @@
       addAudit('Eksport Log Audit Keselamatan (JSON)');
     }
     function resetAuditLog() {
-      const u = currentUser(); if (!u || u.role !== 'admin') return showToast('Hanya Admin Sistem dibenarkan.');
+      const u = currentUser(); if (!u || u.role !== 'admin' || !supabaseReady) return showToast('Hanya Admin Supabase Auth dibenarkan.');
       if (!confirm('Kosongkan paparan log audit tempatan? (Rekod di Supabase audit_logs kekal selamat)')) return;
       state.audit = []; saveState(); showToast('Paparan log audit dikosongkan.'); renderApp();
     }
@@ -1820,6 +1822,16 @@
           : 'px-2.5 py-1 rounded-md bg-slate-500/30 border border-slate-300/30 text-slate-200 font-semibold';
       }
 
+      const syncBtn = document.getElementById('syncSupabaseBtn');
+      const migBtn = document.getElementById('migrateSupabaseBtn');
+      [syncBtn, migBtn].forEach(btn => {
+        if (!btn) return;
+        btn.disabled = !supabaseReady;
+        btn.classList.toggle('opacity-40', !supabaseReady);
+        btn.classList.toggle('cursor-not-allowed', !supabaseReady);
+        btn.classList.toggle('hidden', !supabaseReady);
+      });
+
       document.getElementById('userBadge').textContent = `${u.name} (${u.role.toUpperCase()})`;
       document.getElementById('auditSummary').textContent = `Audit: ${state.audit.length}`;
       document.getElementById('topMenuBtn').classList.toggle('active', viewMode === 'main');
@@ -1843,12 +1855,15 @@
         document.getElementById('headerUnitBadge').textContent = 'Pentadbiran Sistem';
         document.getElementById('unitTitle').textContent = 'Pentadbiran Sistem';
         document.getElementById('unitSubtitle').textContent = 'Pengurusan ID, Kata Laluan & Log Audit Keselamatan';
-        const isAdmin = u.role === 'admin'; const canViewAudit = ['admin', 'kaunselor'].includes(u.role);
+        const isAdmin = u.role === 'admin' && supabaseReady;
+        const canViewAudit = ['admin', 'kaunselor'].includes(u.role) && supabaseReady;
         document.getElementById('adminRoleResetSection').classList.toggle('hidden', !isAdmin);
         document.getElementById('adminAuditSection').classList.toggle('hidden', !canViewAudit);
         document.getElementById('adminAuditActions').classList.toggle('hidden', !isAdmin);
         if (isAdmin) renderAssignedRoleResetTable();
-        document.getElementById('auditList').innerHTML = state.audit.map(a => `<li>[${a.time}] <b>${a.actor}</b> — ${a.action}</li>`).join('') || '<li>Tiada rekod.</li>';
+        document.getElementById('auditList').innerHTML = canViewAudit
+          ? (state.audit.map(a => `<li>[${a.time}] <b>${a.actor}</b> — ${a.action}</li>`).join('') || '<li>Tiada rekod.</li>')
+          : '<li>Log audit awan hanya tersedia apabila log masuk menggunakan e-mel Supabase Auth.</li>';
         lucide.createIcons(); return;
       }
 
