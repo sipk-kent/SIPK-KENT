@@ -337,6 +337,24 @@
       <section id="mainHubSection" class="space-y-3">
         <div id="mainHubGrid" class="main-hub-grid"></div>
         <div id="mainHubStrip" class="bg-white border border-slate-300 px-4 py-3 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-600"></div>
+
+        <!-- ANALISIS PROGRAM (KAD KPI SAHAJA) -->
+        <section id="programAnalysisSection" class="bg-white border border-slate-300 p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-portal uppercase">Analisis Program (KPI)</h3>
+              <p class="text-xs text-slate-500">Ringkasan automatik program dirancang (Takwim), dilaksanakan (OPR) &amp; kadar pelaksanaan</p>
+            </div>
+            <div class="flex items-center gap-2 no-print">
+              <label for="progYearFilter" class="text-xs text-slate-600 font-medium">Tahun:</label>
+              <select id="progYearFilter" onchange="renderProgramAnalysis()" class="text-xs border rounded px-2.5 py-1.5 bg-white">
+                <option value="all">Semua Tahun</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="programKpiGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+        </section>
       </section>
 
       <!-- 1. GRID 3 KOLOM UNIT -->
@@ -704,6 +722,63 @@
       if (!user) return false;
       if (user.role === 'admin' || user.role === 'kaunselor') return true;
       return user.role === unitKey;
+    }
+
+    function extractYear(rawDate) {
+      const s = String(rawDate || '');
+      const m4 = s.match(/\b(20\d{2})\b/);
+      if (m4) return m4[1];
+      const parts = s.split(/[\/\-]/);
+      const last = parts[parts.length - 1];
+      return /^\d{4}$/.test(last) ? last : '';
+    }
+
+    function renderProgramAnalysis() {
+      const yearSelect = document.getElementById('progYearFilter');
+      const kpiGrid = document.getElementById('programKpiGrid');
+      if (!yearSelect || !kpiGrid) return;
+
+      const unitKeys = ['upsk', 'akrab', 'prsd'];
+
+      const yearsSet = new Set();
+      unitKeys.forEach((key) => {
+        const u = state.units[key];
+        (u.calendar || []).forEach((c) => { const y = extractYear(c.date); if (y) yearsSet.add(y); });
+        (u.opr || []).forEach((o) => { const y = extractYear(o.date); if (y) yearsSet.add(y); });
+      });
+      const years = Array.from(yearsSet).sort((a, b) => b.localeCompare(a));
+      const prevYear = yearSelect.value || 'all';
+      yearSelect.innerHTML = `<option value="all">Semua Tahun</option>` + years.map((y) => `<option value="${y}">${y}</option>`).join('');
+      yearSelect.value = years.includes(prevYear) || prevYear === 'all' ? prevYear : 'all';
+      const selectedYear = yearSelect.value;
+
+      let totalPlanned = 0;
+      let totalExecuted = 0;
+
+      unitKeys.forEach((key) => {
+        const u = state.units[key];
+        totalPlanned += (u.calendar || []).filter((c) => selectedYear === 'all' || extractYear(c.date) === selectedYear).length;
+        totalExecuted += (u.opr || []).filter((o) => selectedYear === 'all' || extractYear(o.date) === selectedYear).length;
+      });
+
+      const rate = totalPlanned > 0
+        ? Math.min(100, Math.round((totalExecuted / totalPlanned) * 100))
+        : (totalExecuted > 0 ? 100 : 0);
+
+      kpiGrid.innerHTML = `
+        <div class="border rounded p-4 bg-slate-50">
+          <div class="text-[11px] text-slate-500 uppercase font-semibold">Jumlah Program Dirancang (Takwim)</div>
+          <div class="text-2xl font-extrabold text-portal mt-1">${totalPlanned}</div>
+        </div>
+        <div class="border rounded p-4 bg-emerald-50/70">
+          <div class="text-[11px] text-emerald-700 uppercase font-semibold">Jumlah Program Dilaksanakan (OPR)</div>
+          <div class="text-2xl font-extrabold text-emerald-700 mt-1">${totalExecuted}</div>
+        </div>
+        <div class="border rounded p-4 bg-amber-50/70">
+          <div class="text-[11px] text-amber-800 uppercase font-semibold">Kadar Pelaksanaan (%)</div>
+          <div class="text-2xl font-extrabold text-amber-800 mt-1">${rate}%</div>
+        </div>
+      `;
     }
 
     function ensureAssignedRoleUsers() {
@@ -1083,6 +1158,8 @@
           <strong class="text-portal">${state.audit.length} Rekod</strong>
         </div>
       `;
+
+      renderProgramAnalysis();
     }
 
     function renderPortalGrid(unitKey, unit) {
