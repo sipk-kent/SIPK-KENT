@@ -33,7 +33,7 @@
 
       const { data, error } = await sb.rpc("resolve_login_email", { p_identifier: cleaned });
       if (error) {
-        throw new Error("Gagal menyemak kod log masuk: " + (error.message || error.code || "Ralat tidak diketahui"));
+        throw new Error("Gagal menyemak ID pengguna: " + (error.message || error.code || "Ralat tidak diketahui"));
       }
       return String(data || "").trim();
     }
@@ -191,8 +191,8 @@
       </div>
       <form id="loginForm" class="p-6 space-y-4">
         <div>
-          <label for="loginId" class="block text-sm font-medium text-slate-700 mb-1">E-mel atau Kod Peranan Supabase Auth</label>
-          <input id="loginId" type="text" autocomplete="username" required class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="cth: harryjade2@gmail.com atau amt_prsd" />
+          <label for="loginId" class="block text-sm font-medium text-slate-700 mb-1">ID PENGGUNA</label>
+          <input id="loginId" type="text" autocomplete="username" required class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="cth: admin_kent, nurul_fildza atau amt_prsd" />
         </div>
         <div>
           <label for="loginPass" class="block text-sm font-medium text-slate-700 mb-1">Kata Laluan</label>
@@ -590,7 +590,7 @@
       <section id="accountsContent" class="hidden bg-white border border-slate-300 p-5 space-y-6">
         <div>
           <h3 class="font-bold text-portal uppercase">Tukar Kata Laluan Supabase Auth Sendiri</h3>
-          <p class="text-xs text-slate-500 mt-0.5">Perubahan ID/e-mel atau peranan rasmi diuruskan melalui Supabase Auth &amp; jadual <code class="font-mono">user_profiles</code>.</p>
+          <p class="text-xs text-slate-500 mt-0.5">Perubahan ID pengguna/e-mel atau peranan rasmi diuruskan melalui Supabase Auth &amp; jadual <code class="font-mono">user_profiles</code>.</p>
           <form id="changeCredForm" class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
             <input id="newUserId" type="email" placeholder="E-mel Auth Semasa (Rujukan)" class="border rounded px-3 py-2 text-sm bg-slate-50" readonly />
             <input id="newPassword" type="password" minlength="6" placeholder="Kata Laluan Baharu (min. 6 aksara)" class="border rounded px-3 py-2 text-sm" required />
@@ -608,7 +608,7 @@
           <div class="overflow-x-auto border rounded-lg bg-white">
             <table class="w-full text-xs text-left">
               <thead class="bg-slate-100 border-b text-slate-600 uppercase">
-                <tr><th class="py-2.5 px-3">Peranan</th><th class="py-2.5 px-3">Nama Ahli</th><th class="py-2.5 px-3">Kod Rujukan</th><th class="py-2.5 px-3">Status Auth</th></tr>
+                <tr><th class="py-2.5 px-3">Peranan</th><th class="py-2.5 px-3">Nama Ahli</th><th class="py-2.5 px-3">ID Pengguna</th><th class="py-2.5 px-3">Status Auth</th></tr>
               </thead>
               <tbody id="assignedRoleResetBody" class="divide-y"></tbody>
             </table>
@@ -672,11 +672,11 @@
     ];
 
     const ASSIGNED_ROLE_ACCOUNTS = [
-      { id: 'u2', roleLabel: 'Kaunselor SIPK', name: 'NURUL FILDZA BINTI KUMIL ABDULLAH', refCode: 'KAUNSELOR-AUTH', role: 'kaunselor' },
-      { id: 'u3', roleLabel: 'Kaunselor SIPK', name: 'SUNARTI BINTI ABU', refCode: 'KAUNSELOR-AUTH', role: 'kaunselor' },
+      { id: 'u2', roleLabel: 'Kaunselor SIPK', name: 'NURUL FILDZA BINTI KUMIL ABDULLAH', refCode: 'nurul_fildza', role: 'kaunselor' },
+      { id: 'u3', roleLabel: 'Kaunselor SIPK', name: 'SUNARTI BINTI ABU', refCode: 'sunarti_abu', role: 'kaunselor' },
       { id: 'u4', roleLabel: 'AMT / Ahli PRSD', name: 'AMT / Ahli PRSD', refCode: 'amt_prsd', role: 'prsd' },
-      { id: 'u5', roleLabel: 'AKRAB Kent', name: 'Ahli AKRAB Kent', refCode: 'AKRAB-AUTH', role: 'akrab' },
-      { id: 'u6', roleLabel: 'Pembantu Operasi UPsK', name: 'JAMALIAH BINTI DERASIL', refCode: 'UPSK-AUTH', role: 'upsk' }
+      { id: 'u5', roleLabel: 'AKRAB Kent', name: 'Ahli AKRAB Kent', refCode: 'akrab_kent', role: 'akrab' },
+      { id: 'u6', roleLabel: 'Pembantu Operasi UPsK', name: 'JAMALIAH BINTI DERASIL', refCode: 'jamaliah_derasil', role: 'upsk' }
     ];
 
     const seedUnit = () => ({ members: [], org: [], calendar: [], finance: [], opr: [], docs: [], services: [] });
@@ -747,7 +747,7 @@
 
     function requireAuthForSensitiveOp(label = 'operasi ini') {
       if (!supabaseReady || !authUserId || !navigator.onLine) {
-        showToast(`Sila log masuk e-mel/kod Supabase Auth yang aktif untuk ${label}.`);
+        showToast(`Sila log masuk ID PENGGUNA Supabase Auth yang aktif untuk ${label}.`);
         return false;
       }
       return true;
@@ -973,7 +973,7 @@
       const profile = await loadSupabaseSessionAndProfile();
       if (!profile || !supabaseReady || !authUserId) {
         updateSyncStatusUI();
-        if (notify) showToast('Akses Supabase hanya untuk log masuk e-mel/kod Auth.');
+        if (notify) showToast('Akses Supabase hanya untuk log masuk ID PENGGUNA Auth.');
         return;
       }
       try {
@@ -1209,7 +1209,7 @@
       const u = currentUser();
       const canViewAudit = Boolean(u && ['admin', 'kaunselor'].includes(u.role) && supabaseReady && authUserId);
       if (!canViewAudit) {
-        list.innerHTML = '<li>Log audit awan hanya tersedia apabila log masuk menggunakan e-mel/kod Supabase Auth.</li>';
+        list.innerHTML = '<li>Log audit awan hanya tersedia apabila log masuk menggunakan ID PENGGUNA Supabase Auth.</li>';
         return;
       }
 
@@ -1599,7 +1599,7 @@
       err.classList.add('hidden');
 
       if (!identifier) {
-        err.textContent = 'Sila masukkan e-mel atau kod peranan Supabase Auth.';
+        err.textContent = 'Sila masukkan ID PENGGUNA.';
         err.classList.remove('hidden');
         return;
       }
@@ -1607,7 +1607,7 @@
       try {
         const resolvedEmail = await resolveSupabaseEmail(identifier);
         if (!resolvedEmail) {
-          err.textContent = 'Kod/e-mel log masuk tidak dijumpai atau akaun tidak aktif.';
+          err.textContent = 'ID PENGGUNA tidak dijumpai atau akaun tidak aktif.';
           err.classList.remove('hidden');
           return;
         }
