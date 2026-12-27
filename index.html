@@ -592,9 +592,16 @@
 
         <div id="adminAuditSection" class="pt-5 border-t space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h4 class="font-semibold text-slate-800 text-sm">Log Audit Keselamatan (Admin & Kaunselor)</h4>
-            <div id="adminAuditActions" class="hidden flex items-center gap-2">
-              <button type="button" onclick="exportAuditJson()" class="text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">Eksport Audit</button>
+            <div>
+              <h4 class="font-semibold text-slate-800 text-sm">Log Audit Keselamatan (Admin & Kaunselor)</h4>
+              <p class="text-[11px] text-slate-500">Paparan UI dihadkan kepada 200 entri terkini; arkib penuh append-only kekal di jadual <code class="font-mono">audit_logs</code> Supabase.</p>
+            </div>
+            <div id="adminAuditActions" class="hidden flex flex-wrap items-center gap-2">
+              <select id="auditYearFilter" onchange="renderAuditSection()" class="text-xs border rounded px-2.5 py-1.5 bg-white">
+                <option value="all">Semua Tahun</option>
+              </select>
+              <button type="button" onclick="exportAuditCsv()" class="text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">Eksport CSV</button>
+              <button type="button" onclick="exportAuditJson()" class="text-xs bg-slate-100 border hover:bg-slate-200 px-3 py-1.5 rounded font-medium">Eksport JSON</button>
               <button type="button" onclick="resetAuditLog()" class="text-xs bg-red-600 text-white hover:bg-red-700 px-3 py-1.5 rounded font-semibold">Reset Paparan Audit</button>
             </div>
           </div>
@@ -975,6 +982,61 @@
       return /^\d{4}$/.test(last) ? last : '';
     }
 
+    function extractAuditYear(rawTime) {
+      const m = String(rawTime || '').match(/\b(20\d{2})\b/);
+      return m ? m[1] : '';
+    }
+
+    function getFilteredAuditRows() {
+      const selYear = document.getElementById('auditYearFilter')?.value || 'all';
+      return (state.audit || []).filter((a) => selYear === 'all' || extractAuditYear(a.time) === selYear);
+    }
+
+    function renderAuditSection() {
+      const sel = document.getElementById('auditYearFilter');
+      const list = document.getElementById('auditList');
+      if (!list) return;
+
+      const u = currentUser();
+      const canViewAudit = Boolean(u && ['admin', 'kaunselor'].includes(u.role) && supabaseReady);
+      if (!canViewAudit) {
+        list.innerHTML = '<li>Log audit awan hanya tersedia apabila log masuk menggunakan e-mel Supabase Auth.</li>';
+        return;
+      }
+
+      if (sel) {
+        const years = Array.from(new Set(
+          (state.audit || []).map((a) => extractAuditYear(a.time)).filter(Boolean)
+        )).sort((a, b) => b.localeCompare(a));
+        const prev = sel.value || 'all';
+        sel.innerHTML = `<option value="all">Semua Tahun</option>` + years.map((y) => `<option value="${y}">${y}</option>`).join('');
+        sel.value = years.includes(prev) || prev === 'all' ? prev : 'all';
+      }
+
+      const rows = getFilteredAuditRows().slice(0, 200);
+      list.innerHTML = rows.length
+        ? rows.map((a) => `<li>[${escapeAttr(a.time)}] <b>${escapeAttr(a.actor)}</b> — ${escapeAttr(a.action)}</li>`).join('')
+        : '<li>Tiada rekod audit bagi pilihan ini.</li>';
+    }
+
+    function exportAuditCsv() {
+      const rows = getFilteredAuditRows();
+      const selYear = document.getElementById('auditYearFilter')?.value || 'all';
+      const lines = [
+        'Masa,Pengguna / Peranan,Tindakan',
+        ...rows.map((a) => [
+          `"${String(a.time || '').replace(/"/g, '""')}"`,
+          `"${String(a.actor || '').replace(/"/g, '""')}"`,
+          `"${String(a.action || '').replace(/"/g, '""')}"`
+        ].join(','))
+      ];
+      downloadBlob(
+        new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }),
+        `SIPK-KENT_audit_log_${selYear}.csv`
+      );
+      addAudit(`Eksport Log Audit Keselamatan (CSV, tahun: ${selYear})`);
+    }
+
     function isMemberPaidForYear(member, year) {
       const fees = member.fees || {};
       return MONTHS_SHORT.some((_, idx) => {
@@ -1182,8 +1244,10 @@
       addAudit('Admin reset semua akaun peranan ke lalai'); showToast('Semua akaun peranan direset.'); renderApp();
     }
     function exportAuditJson() {
-      downloadBlob(new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), total: state.audit.length, audit: state.audit }, null, 2)], { type: 'application/json' }), 'SIPK-KENT_audit_log.json');
-      addAudit('Eksport Log Audit Keselamatan (JSON)');
+      const rows = getFilteredAuditRows();
+      const selYear = document.getElementById('auditYearFilter')?.value || 'all';
+      downloadBlob(new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), year: selYear, total: rows.length, audit: rows }, null, 2)], { type: 'application/json' }), `SIPK-KENT_audit_log_${selYear}.json`);
+      addAudit(`Eksport Log Audit Keselamatan (JSON, tahun: ${selYear})`);
     }
     function resetAuditLog() {
       const u = currentUser(); if (!u || u.role !== 'admin' || !supabaseReady) return showToast('Hanya Admin Supabase Auth dibenarkan.');
@@ -1945,9 +2009,7 @@
         document.getElementById('adminAuditSection').classList.toggle('hidden', !canViewAudit);
         document.getElementById('adminAuditActions').classList.toggle('hidden', !isAdmin);
         if (isAdmin) renderAssignedRoleResetTable();
-        document.getElementById('auditList').innerHTML = canViewAudit
-          ? (state.audit.map(a => `<li>[${a.time}] <b>${a.actor}</b> — ${a.action}</li>`).join('') || '<li>Tiada rekod.</li>')
-          : '<li>Log audit awan hanya tersedia apabila log masuk menggunakan e-mel Supabase Auth.</li>';
+        renderAuditSection();
         lucide.createIcons(); return;
       }
 
