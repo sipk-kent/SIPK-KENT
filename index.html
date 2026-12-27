@@ -26,6 +26,18 @@
       return data;
     }
 
+    async function resolveSupabaseEmail(identifier) {
+      const cleaned = String(identifier || "").trim().toLowerCase();
+      if (!cleaned) return "";
+      if (cleaned.includes("@")) return cleaned;
+
+      const { data, error } = await sb.rpc("resolve_login_email", { p_identifier: cleaned });
+      if (error) {
+        throw new Error("Gagal menyemak kod log masuk: " + (error.message || error.code || "Ralat tidak diketahui"));
+      }
+      return String(data || "").trim();
+    }
+
     async function sipkLoginAuth(email, password) {
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw error;
@@ -179,12 +191,12 @@
       </div>
       <form id="loginForm" class="p-6 space-y-4">
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1">E-mel Supabase Auth</label>
-          <input id="loginId" type="email" required class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="cth: harryjade2@gmail.com" />
+          <label for="loginId" class="block text-sm font-medium text-slate-700 mb-1">E-mel atau Kod Peranan Supabase Auth</label>
+          <input id="loginId" type="text" autocomplete="username" required class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="cth: harryjade2@gmail.com atau amt_prsd" />
         </div>
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1">Kata Laluan</label>
-          <input id="loginPass" type="password" required class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="••••••••" />
+          <label for="loginPass" class="block text-sm font-medium text-slate-700 mb-1">Kata Laluan</label>
+          <input id="loginPass" type="password" autocomplete="current-password" required class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="••••••••" />
         </div>
         <p id="loginError" class="text-sm text-red-600 hidden"></p>
         <button type="submit" class="w-full bg-navy text-white py-2.5 rounded-lg font-semibold hover:bg-navy-mid transition">
@@ -590,7 +602,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h4 class="font-bold text-portal uppercase text-sm">Rujukan Akaun Peranan (Supabase Auth Wajib)</h4>
-              <p class="text-xs text-slate-500">Kredensial lalai teks biasa telah dinyahaktifkan. Tambah &amp; urus pengguna sebenar di Supabase Dashboard → Authentication → Users.</p>
+              <p class="text-xs text-slate-500">Kredensial lalai teks biasa telah dinyahaktifkan. Tambah &amp; urus pengguna sebenar di Supabase Dashboard → Authentication → Users serta tetapkan <code class="font-mono">login_code</code> di <code class="font-mono">user_profiles</code>.</p>
             </div>
           </div>
           <div class="overflow-x-auto border rounded-lg bg-white">
@@ -662,7 +674,7 @@
     const ASSIGNED_ROLE_ACCOUNTS = [
       { id: 'u2', roleLabel: 'Kaunselor SIPK', name: 'NURUL FILDZA BINTI KUMIL ABDULLAH', refCode: 'KAUNSELOR-AUTH', role: 'kaunselor' },
       { id: 'u3', roleLabel: 'Kaunselor SIPK', name: 'SUNARTI BINTI ABU', refCode: 'KAUNSELOR-AUTH', role: 'kaunselor' },
-      { id: 'u4', roleLabel: 'AMT / Ahli PRSD', name: 'AMT / Ahli PRSD', refCode: 'PRSD-AUTH', role: 'prsd' },
+      { id: 'u4', roleLabel: 'AMT / Ahli PRSD', name: 'AMT / Ahli PRSD', refCode: 'amt_prsd', role: 'prsd' },
       { id: 'u5', roleLabel: 'AKRAB Kent', name: 'Ahli AKRAB Kent', refCode: 'AKRAB-AUTH', role: 'akrab' },
       { id: 'u6', roleLabel: 'Pembantu Operasi UPsK', name: 'JAMALIAH BINTI DERASIL', refCode: 'UPSK-AUTH', role: 'upsk' }
     ];
@@ -735,7 +747,7 @@
 
     function requireAuthForSensitiveOp(label = 'operasi ini') {
       if (!supabaseReady || !authUserId || !navigator.onLine) {
-        showToast(`Sila log masuk e-mel Supabase Auth yang aktif untuk ${label}.`);
+        showToast(`Sila log masuk e-mel/kod Supabase Auth yang aktif untuk ${label}.`);
         return false;
       }
       return true;
@@ -961,7 +973,7 @@
       const profile = await loadSupabaseSessionAndProfile();
       if (!profile || !supabaseReady || !authUserId) {
         updateSyncStatusUI();
-        if (notify) showToast('Akses Supabase hanya untuk log masuk e-mel Auth.');
+        if (notify) showToast('Akses Supabase hanya untuk log masuk e-mel/kod Auth.');
         return;
       }
       try {
@@ -1197,7 +1209,7 @@
       const u = currentUser();
       const canViewAudit = Boolean(u && ['admin', 'kaunselor'].includes(u.role) && supabaseReady && authUserId);
       if (!canViewAudit) {
-        list.innerHTML = '<li>Log audit awan hanya tersedia apabila log masuk menggunakan e-mel Supabase Auth.</li>';
+        list.innerHTML = '<li>Log audit awan hanya tersedia apabila log masuk menggunakan e-mel/kod Supabase Auth.</li>';
         return;
       }
 
@@ -1581,19 +1593,26 @@
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const email = document.getElementById('loginId').value.trim();
+      const identifier = document.getElementById('loginId').value.trim();
       const pass = document.getElementById('loginPass').value;
       const err = document.getElementById('loginError');
       err.classList.add('hidden');
 
-      if (!email.includes('@')) {
-        err.textContent = 'Sila masukkan e-mel Supabase Auth yang sah.';
+      if (!identifier) {
+        err.textContent = 'Sila masukkan e-mel atau kod peranan Supabase Auth.';
         err.classList.remove('hidden');
         return;
       }
 
       try {
-        await sipkLoginAuth(email, pass);
+        const resolvedEmail = await resolveSupabaseEmail(identifier);
+        if (!resolvedEmail) {
+          err.textContent = 'Kod/e-mel log masuk tidak dijumpai atau akaun tidak aktif.';
+          err.classList.remove('hidden');
+          return;
+        }
+
+        await sipkLoginAuth(resolvedEmail, pass);
         const profile = await loadSupabaseSessionAndProfile();
         if (!profile) {
           try { await sb.auth.signOut(); } catch {}
@@ -1603,7 +1622,7 @@
         }
         viewMode = 'main';
         await syncAllFromSupabase(false);
-        await addAudit('Log masuk Supabase Auth ke SIPK KENT');
+        await addAudit(`Log masuk Supabase Auth ke SIPK KENT (${identifier})`);
         renderApp();
       } catch (authErr) {
         err.textContent = authErr.message || 'Log masuk Supabase Auth gagal.';
