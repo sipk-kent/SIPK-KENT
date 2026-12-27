@@ -644,9 +644,18 @@
         const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('sipk_kent_state_v7') || localStorage.getItem('sipk_kent_state_v6') || localStorage.getItem('sipk_kent_state_v5');
         if (!raw) return structuredClone(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
+        const savedUsers = Array.isArray(parsed.users) ? parsed.users : [];
+        const mergedUsers = DEFAULT_USERS.map((def) => {
+          const existing = savedUsers.find((u) => u.id === def.id);
+          return existing ? { ...def, ...existing } : { ...def };
+        });
+        savedUsers.forEach((u) => {
+          if (!mergedUsers.some((m) => m.id === u.id)) mergedUsers.push(u);
+        });
         return {
           ...structuredClone(DEFAULT_STATE),
           ...parsed,
+          users: mergedUsers,
           units: {
             akrab: { ...seedUnit(), ...(parsed.units?.akrab || {}) },
             upsk: { ...seedUnit(), ...(parsed.units?.upsk || {}) },
@@ -1259,7 +1268,7 @@
         }
       }
 
-      const found = state.users.find(u => u.username === id && u.passwordHash === pass);
+      const found = state.users.find(u => u.username.toLowerCase() === id.toLowerCase() && u.passwordHash === pass);
       if (!found) { err.textContent = 'ID Pengguna atau Kata Laluan tidak sah.'; err.classList.remove('hidden'); return; }
       supabaseReady = false; authUserId = null; state.sessionUserId = found.id;
       if (found.role === 'prsd' || found.role === 'akrab' || found.role === 'upsk') state.activeUnit = found.role;
